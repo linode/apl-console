@@ -176,10 +176,7 @@ describe('ImportKeycloakUsersModal', () => {
 
     expect(screen.getByRole('dialog', { name: 'Imported Keycloak users' })).toBeInTheDocument()
     expect(screen.getByText(/Save these passwords now/)).toBeInTheDocument()
-    expect(screen.getByTestId('copy-passwords')).toHaveAttribute(
-      'data-text',
-      'new@example.com Gen3rated!pw',
-    )
+    expect(screen.getByTestId('copy-passwords')).toHaveAttribute('data-text', 'new@example.com Gen3rated!pw')
     expect(screen.getByTestId('copy-passwords')).toHaveAttribute('title', 'Copy all passwords')
     expect(screen.getByTestId('import-results')).toHaveTextContent('new@example.com')
     expect(screen.getByTestId('import-results')).toHaveTextContent('blue')
