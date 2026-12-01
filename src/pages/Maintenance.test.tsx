@@ -4,7 +4,12 @@ import { ReactNode } from 'react'
 import { MemoryRouter, Route } from 'react-router-dom'
 import ObjAppModal from 'components/ObjAppModal'
 import { useSession } from 'providers/Session'
-import { useCreateObjWizardMutation, useGetSettingsQuery } from 'redux/otomiApi'
+import {
+  useCreateObjWizardMutation,
+  useDeleteGiteaUsersMutation,
+  useGetSettingsQuery,
+  useImportKeycloakUsersMutation,
+} from 'redux/otomiApi'
 import palette from 'theme/palette'
 import Maintenance from './Maintenance'
 
@@ -15,6 +20,8 @@ jest.mock('providers/Session', () => ({
 jest.mock('redux/otomiApi', () => ({
   useCreateObjWizardMutation: jest.fn(),
   useGetSettingsQuery: jest.fn(),
+  useImportKeycloakUsersMutation: jest.fn(),
+  useDeleteGiteaUsersMutation: jest.fn(),
 }))
 
 jest.mock(
@@ -69,6 +76,8 @@ describe('Maintenance Object Storage wizard', () => {
     })
     ;(useGetSettingsQuery as jest.Mock).mockReturnValue({ data: { obj: {} } })
     ;(useCreateObjWizardMutation as jest.Mock).mockReturnValue([create])
+    ;(useImportKeycloakUsersMutation as jest.Mock).mockReturnValue([jest.fn(), { reset: jest.fn() }])
+    ;(useDeleteGiteaUsersMutation as jest.Mock).mockReturnValue([jest.fn(), { reset: jest.fn() }])
   })
 
   afterEach(() => {
@@ -156,5 +165,226 @@ describe('Maintenance Object Storage wizard', () => {
     renderMaintenance()
 
     expect(screen.queryByText('Would you like to configure object storage now?')).not.toBeInTheDocument()
+  })
+})
+
+describe('Maintenance Keycloak user import', () => {
+  const importKeycloakUsers = jest.fn()
+
+  function mockSession(authenticationLayer: string, keycloakEnabled: boolean) {
+    ;(useSession as jest.Mock).mockReturnValue({
+      user: { isPlatformAdmin: true },
+      appsEnabled: { keycloak: keycloakEnabled },
+      settings: { otomi: { oidc: { authenticationLayer } } },
+      objectStorage: { showWizard: false, objStorageRegions: [] },
+    })
+  }
+
+  beforeEach(() => {
+    jest.clearAllMocks()
+    ;(useGetSettingsQuery as jest.Mock).mockReturnValue({ data: { obj: {} } })
+    ;(useCreateObjWizardMutation as jest.Mock).mockReturnValue([jest.fn()])
+    importKeycloakUsers.mockReturnValue({ unwrap: () => Promise.resolve() })
+    ;(useImportKeycloakUsersMutation as jest.Mock).mockReturnValue([importKeycloakUsers, { reset: jest.fn() }])
+    ;(useDeleteGiteaUsersMutation as jest.Mock).mockReturnValue([jest.fn(), { reset: jest.fn() }])
+  })
+
+  it.each([
+    ['keycloak', true],
+    ['dex', false],
+  ])('hides the import when authenticationLayer=%s and keycloak enabled=%s', (authenticationLayer, keycloakEnabled) => {
+    mockSession(authenticationLayer, keycloakEnabled)
+
+    renderMaintenance()
+
+    expect(screen.queryByRole('button', { name: 'Import Keycloak users into Dex' })).not.toBeInTheDocument()
+  })
+
+  it('imports the users after confirming when Dex is the authentication layer and Keycloak is enabled', () => {
+    mockSession('dex', true)
+
+    renderMaintenance()
+    fireEvent.click(screen.getByRole('button', { name: 'Import Keycloak users into Dex' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Import' }))
+
+    expect(importKeycloakUsers).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the dialog open while the import is running so the passwords are not lost', () => {
+    mockSession('dex', true)
+    const reset = jest.fn()
+    ;(useImportKeycloakUsersMutation as jest.Mock).mockReturnValue([importKeycloakUsers, { reset, isLoading: true }])
+
+    renderMaintenance()
+    fireEvent.click(screen.getByRole('button', { name: 'Import Keycloak users into Dex' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+
+    expect(reset).not.toHaveBeenCalled()
+    expect(screen.getByText('Import Keycloak users')).toBeInTheDocument()
+  })
+
+  it('shows the generated password and teams of created users and the reason of skipped users', () => {
+    mockSession('dex', true)
+    ;(useImportKeycloakUsersMutation as jest.Mock).mockReturnValue([
+      importKeycloakUsers,
+      {
+        reset: jest.fn(),
+        data: {
+          results: [
+            { email: 'new@example.com', status: 'created', initialPassword: 'Gen3rated!pw', teams: ['blue', 'red'] },
+            { email: 'admin@example.com', status: 'skipped', reason: 'Platform admin is a Dex static password.' },
+          ],
+        },
+      },
+    ])
+
+    renderMaintenance()
+    fireEvent.click(screen.getByRole('button', { name: 'Import Keycloak users into Dex' }))
+
+    expect(screen.getByText('Gen3rated!pw')).toBeInTheDocument()
+    expect(screen.getByText('blue, red')).toBeInTheDocument()
+    expect(screen.getByText('Platform admin is a Dex static password.')).toBeInTheDocument()
+    expect(screen.getByText(/will not be shown again/)).toBeInTheDocument()
+  })
+})
+
+describe('Maintenance Gitea user deletion', () => {
+  const previewUsers = jest.fn()
+  const deleteUsers = jest.fn()
+  const previewData = {
+    dryRun: true,
+    results: [
+      { username: 'alice', email: 'alice@example.com', repos: ['alice/notes'], status: 'dry-run' },
+      { username: 'bob', email: 'bob@example.com', repos: [], status: 'dry-run' },
+    ],
+  }
+
+  function mockSession({ authenticationLayer = 'dex', keycloak = true, gitea = true } = {}) {
+    ;(useSession as jest.Mock).mockReturnValue({
+      user: { isPlatformAdmin: true },
+      appsEnabled: { keycloak, gitea },
+      settings: { otomi: { oidc: { authenticationLayer } } },
+      objectStorage: { showWizard: false, objStorageRegions: [] },
+    })
+  }
+
+  // The modal calls the hook twice per render: first for the preview, then for the deletion
+  function mockMutations(previewState = {}, deletionState = {}) {
+    let calls = 0
+    ;(useDeleteGiteaUsersMutation as jest.Mock).mockImplementation(() => {
+      calls += 1
+      return calls % 2 === 1
+        ? [previewUsers, { reset: jest.fn(), ...previewState }]
+        : [deleteUsers, { reset: jest.fn(), ...deletionState }]
+    })
+  }
+
+  beforeEach(() => {
+    jest.clearAllMocks()
+    ;(useGetSettingsQuery as jest.Mock).mockReturnValue({ data: { obj: {} } })
+    ;(useCreateObjWizardMutation as jest.Mock).mockReturnValue([jest.fn()])
+    ;(useImportKeycloakUsersMutation as jest.Mock).mockReturnValue([jest.fn(), { reset: jest.fn() }])
+    previewUsers.mockReturnValue({ unwrap: () => Promise.resolve() })
+    deleteUsers.mockReturnValue({ unwrap: () => Promise.resolve() })
+    ;(useDeleteGiteaUsersMutation as jest.Mock).mockReturnValue([jest.fn(), { reset: jest.fn() }])
+  })
+
+  it('hides the action when Gitea is disabled', () => {
+    mockSession({ gitea: false })
+
+    renderMaintenance()
+
+    expect(screen.queryByRole('button', { name: 'Delete Gitea users' })).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['Keycloak is the authentication layer', { authenticationLayer: 'keycloak' }],
+    ['Keycloak is disabled', { keycloak: false }],
+  ])('shows the action when Gitea is enabled, also when %s', (_case, session) => {
+    mockSession(session)
+
+    renderMaintenance()
+
+    expect(screen.getByRole('button', { name: 'Delete Gitea users' })).toBeInTheDocument()
+  })
+
+  it('asks for a dry run first', () => {
+    mockSession()
+    mockMutations()
+
+    renderMaintenance()
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Gitea users' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Show users' }))
+
+    expect(previewUsers).toHaveBeenCalledWith({ dryRun: true })
+    expect(deleteUsers).not.toHaveBeenCalled()
+  })
+
+  it('lists the users and their personal repositories, then deletes them after confirming', () => {
+    mockSession()
+    mockMutations({ data: previewData })
+
+    renderMaintenance()
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Gitea users' }))
+
+    expect(screen.getByText('alice@example.com')).toBeInTheDocument()
+    expect(screen.getByText('alice/notes')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete 2 users' }))
+
+    expect(deleteUsers).toHaveBeenCalledWith({ dryRun: false })
+  })
+
+  it('shows the error of users whose repositories could not be listed in the preview', () => {
+    mockSession()
+    mockMutations({
+      data: {
+        dryRun: true,
+        results: [
+          { username: 'carol', email: 'carol@example.com', status: 'failed', error: 'cannot list repositories' },
+        ],
+      },
+    })
+
+    renderMaintenance()
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Gitea users' }))
+
+    expect(screen.getByText('cannot list repositories')).toBeInTheDocument()
+  })
+
+  it('keeps the dialog open while the deletion is running so the results are not lost', () => {
+    mockSession()
+    const reset = jest.fn()
+    mockMutations({ data: previewData, reset }, { isLoading: true, reset })
+
+    renderMaintenance()
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Gitea users' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+
+    expect(reset).not.toHaveBeenCalled()
+    expect(screen.getByText('alice@example.com')).toBeInTheDocument()
+  })
+
+  it('shows the status of each user and the error of failed users', () => {
+    mockSession()
+    mockMutations(
+      { data: previewData },
+      {
+        data: {
+          dryRun: false,
+          results: [
+            { username: 'alice', email: 'alice@example.com', repos: ['alice/notes'], status: 'deleted' },
+            { username: 'bob', email: 'bob@example.com', status: 'failed', error: 'user is last owner of org' },
+          ],
+        },
+      },
+    )
+
+    renderMaintenance()
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Gitea users' }))
+
+    expect(screen.getByText('Deleted Gitea users')).toBeInTheDocument()
+    expect(screen.getByText('deleted')).toBeInTheDocument()
+    expect(screen.getByText('user is last owner of org')).toBeInTheDocument()
   })
 })
