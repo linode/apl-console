@@ -80,7 +80,7 @@ function ImportResults({ results }: { results: ImportResult[] }) {
           Save these passwords now. They are not stored and will not be shown again.
         </Alert>
       )}
-      <Box sx={{ mt: 2, maxHeight: '50vh', overflowY: 'auto' }}>
+      <Box sx={{ mt: 2, maxHeight: '50vh', overflowY: 'auto', '& td': { overflowWrap: 'anywhere' } }}>
         <EnhancedTable disableSelect headCells={headCells} rows={results} idKey='email' orderByStart='email' />
       </Box>
     </>
