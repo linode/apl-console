@@ -5,21 +5,17 @@ import { DeleteGiteaUsersApiResponse, useDeleteGiteaUsersMutation } from 'redux/
 
 type GiteaUserResult = DeleteGiteaUsersApiResponse['results'][number]
 
-const repoList = (result: GiteaUserResult) => result.repos?.join(', ') || '-'
+const reposOrError = (result: GiteaUserResult) => result.error ?? (result.repos?.join(', ') || '-')
 
 const previewHeadCells: HeadCell[] = [
   { id: 'username', label: 'Username' },
   { id: 'email', label: 'Email' },
-  { id: 'repos', label: 'Personal repositories', renderer: repoList },
+  { id: 'repos', label: 'Personal repositories / error', renderer: reposOrError },
 ]
 const resultHeadCells: HeadCell[] = [
   { id: 'username', label: 'Username' },
   { id: 'status', label: 'Status' },
-  {
-    id: 'repos',
-    label: 'Repositories / error',
-    renderer: (result: GiteaUserResult) => result.error ?? repoList(result),
-  },
+  { id: 'repos', label: 'Repositories / error', renderer: reposOrError },
 ]
 
 interface Props {
@@ -32,6 +28,7 @@ export default function DeleteGiteaUsersModal({ open, handleClose }: Props) {
   const [deleteUsers, deletion] = useDeleteGiteaUsersMutation()
 
   const close = () => {
+    if (preview.isLoading || deletion.isLoading) return
     preview.reset()
     deletion.reset()
     handleClose()
@@ -109,7 +106,7 @@ export default function DeleteGiteaUsersModal({ open, handleClose }: Props) {
 
 function UserTable({ headCells, results }: { headCells: HeadCell[]; results: GiteaUserResult[] }) {
   return (
-    <Box sx={{ mt: 2 }}>
+    <Box sx={{ mt: 2, maxHeight: '50vh', overflowY: 'auto', '& td': { overflowWrap: 'anywhere' } }}>
       <EnhancedTable disableSelect headCells={headCells} rows={results} idKey='username' orderByStart='username' />
     </Box>
   )
