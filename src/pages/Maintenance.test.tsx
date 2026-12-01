@@ -202,6 +202,19 @@ describe('Maintenance Keycloak user import', () => {
     expect(importKeycloakUsers).toHaveBeenCalledTimes(1)
   })
 
+  it('keeps the dialog open while the import is running so the passwords are not lost', () => {
+    mockSession('dex', true)
+    const reset = jest.fn()
+    ;(useImportKeycloakUsersMutation as jest.Mock).mockReturnValue([importKeycloakUsers, { reset, isLoading: true }])
+
+    renderMaintenance()
+    fireEvent.click(screen.getByRole('button', { name: 'Import Keycloak users into Dex' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+
+    expect(reset).not.toHaveBeenCalled()
+    expect(screen.getByText('Import Keycloak users')).toBeInTheDocument()
+  })
+
   it('shows the generated password and teams of created users and the reason of skipped users', () => {
     mockSession('dex', true)
     ;(useImportKeycloakUsersMutation as jest.Mock).mockReturnValue([
