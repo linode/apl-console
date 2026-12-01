@@ -1,8 +1,15 @@
 import { render } from '@testing-library/react'
-import { useLogoutMutation } from 'redux/otomiApi'
+import { useDeleteCloudttyMutation, useLogoutMutation } from 'redux/otomiApi'
 import Logout from './Logout'
 
+const mockUseSession = jest.fn()
+
+jest.mock('providers/Session', () => ({
+  useSession: () => mockUseSession(),
+}))
+
 jest.mock('redux/otomiApi', () => ({
+  useDeleteCloudttyMutation: jest.fn(),
   useLogoutMutation: jest.fn(),
 }))
 
@@ -11,9 +18,18 @@ jest.mock('components/LoadingScreen', () => () => null)
 describe('Logout', () => {
   let assign: jest.Mock
   let reload: jest.Mock
+  let deleteCloudtty: jest.Mock
+
+  const flush = () =>
+    new Promise((resolve) => {
+      setTimeout(resolve, 0)
+    })
 
   beforeEach(() => {
     jest.clearAllMocks()
+    mockUseSession.mockReturnValue({ oboTeamId: 'team-one' })
+    deleteCloudtty = jest.fn().mockReturnValue(Promise.resolve({}))
+    ;(useDeleteCloudttyMutation as jest.Mock).mockReturnValue([deleteCloudtty])
     assign = jest.fn()
     reload = jest.fn()
     Object.defineProperty(window, 'location', {
@@ -28,22 +44,66 @@ describe('Logout', () => {
 
     render(<Logout />)
 
+    await flush()
     expect(logout).toHaveBeenCalled()
-    await Promise.resolve()
     expect(assign).toHaveBeenCalledWith('/platform-logout')
   })
 
-  it('still redirects to /platform-logout when the apl-api logout call fails', async () => {
-    // A thenable exposing only `.finally`, so the component's error path is exercised without
-    // ever constructing a genuinely rejected native Promise (which Node treats as a fatal
-    // unhandled rejection even when a handler is attached moments later).
-    const failingResult = { finally: (onFinally: () => void) => Promise.resolve().then(onFinally) }
-    const logout = jest.fn().mockReturnValue(failingResult)
+  it('deletes the cloudtty shell before calling logout, and clears the team selection', async () => {
+    const calls: string[] = []
+    deleteCloudtty.mockImplementation(() => {
+      calls.push('deleteCloudtty')
+      return Promise.resolve({})
+    })
+    const logout = jest.fn().mockImplementation(() => {
+      calls.push('logout')
+      return Promise.resolve({})
+    })
+    ;(useLogoutMutation as jest.Mock).mockReturnValue([logout])
+    window.localStorage.setItem('oboTeamId', '"team-one"')
+
+    render(<Logout />)
+
+    await flush()
+    expect(deleteCloudtty).toHaveBeenCalledWith({ teamId: 'team-one' })
+    expect(calls).toEqual(['deleteCloudtty', 'logout'])
+    expect(window.localStorage.getItem('oboTeamId')).toBeNull()
+    expect(assign).toHaveBeenCalledWith('/platform-logout')
+  })
+
+  it('skips the cloudtty cleanup when no team is selected', async () => {
+    mockUseSession.mockReturnValue({ oboTeamId: undefined })
+    const logout = jest.fn().mockReturnValue(Promise.resolve({}))
     ;(useLogoutMutation as jest.Mock).mockReturnValue([logout])
 
     render(<Logout />)
 
-    await Promise.resolve().then(() => Promise.resolve())
+    await flush()
+    expect(deleteCloudtty).not.toHaveBeenCalled()
+    expect(logout).toHaveBeenCalled()
+    expect(assign).toHaveBeenCalledWith('/platform-logout')
+  })
+
+  it('still logs out when the cloudtty cleanup fails', async () => {
+    deleteCloudtty.mockReturnValue(Promise.resolve({ error: { status: 500 } }))
+    const logout = jest.fn().mockReturnValue(Promise.resolve({}))
+    ;(useLogoutMutation as jest.Mock).mockReturnValue([logout])
+
+    render(<Logout />)
+
+    await flush()
+    expect(logout).toHaveBeenCalled()
+    expect(assign).toHaveBeenCalledWith('/platform-logout')
+  })
+
+  it('still redirects to /platform-logout when the apl-api logout call fails', async () => {
+    // RTK Query mutations resolve with { error } instead of rejecting.
+    const logout = jest.fn().mockReturnValue(Promise.resolve({ error: { status: 500 } }))
+    ;(useLogoutMutation as jest.Mock).mockReturnValue([logout])
+
+    render(<Logout />)
+
+    await flush()
     expect(assign).toHaveBeenCalledWith('/platform-logout')
   })
 
@@ -53,6 +113,7 @@ describe('Logout', () => {
 
     render(<Logout fetchError />)
 
+    expect(deleteCloudtty).not.toHaveBeenCalled()
     expect(logout).not.toHaveBeenCalled()
     expect(reload).toHaveBeenCalled()
   })

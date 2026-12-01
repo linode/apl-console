@@ -1,19 +1,14 @@
 import { ThemeProvider, createTheme } from '@mui/material/styles'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { SessionContext } from 'providers/Session'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Route } from 'react-router-dom'
 import palette from 'theme/palette'
 import AccountPopover from './AccountPopover'
 
 const mockUseSession = jest.fn()
-const mockDeleteCloudtty = jest.fn()
 
 jest.mock('providers/Session', () => ({
   useSession: () => mockUseSession(),
-}))
-
-jest.mock('redux/otomiApi', () => ({
-  useDeleteCloudttyMutation: () => [mockDeleteCloudtty],
 }))
 
 jest.mock('./SettingMode', () => () => null)
@@ -39,6 +34,9 @@ function renderPopover(settings: SessionContext['settings']) {
     <MemoryRouter>
       <ThemeProvider theme={theme}>
         <AccountPopover email='user@example.com' />
+        <Route path='/logout'>
+          <div data-testid='logout-page' />
+        </Route>
       </ThemeProvider>
     </MemoryRouter>,
   )
@@ -48,7 +46,6 @@ function renderPopover(settings: SessionContext['settings']) {
 describe('AccountPopover', () => {
   beforeEach(() => {
     jest.clearAllMocks()
-    mockDeleteCloudtty.mockResolvedValue({})
   })
 
   it('hides self-service password reset for Keycloak', () => {
@@ -83,6 +80,6 @@ describe('AccountPopover', () => {
 
     fireEvent.click(screen.getByRole('menuitem', { name: 'Sign out' }))
 
-    await waitFor(() => expect(mockDeleteCloudtty).toHaveBeenCalledWith({ teamId: 'team-one' }))
+    await waitFor(() => expect(screen.getByTestId('logout-page')).toBeInTheDocument())
   })
 })
