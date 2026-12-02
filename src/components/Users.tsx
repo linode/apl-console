@@ -129,10 +129,12 @@ export default function ({ users: inUsers, teamId, refetch }: Props): React.Reac
   ]
 
   const handleUpdateUsers = () => {
-    const body = users.map((user) => ({
-      id: user.id,
-      teams: user.teams || [],
-    }))
+    const body = users
+      .filter((user) => !isEqual(user.teams || [], inUsers.find((original) => original.id === user.id)?.teams || []))
+      .map((user) => ({
+        id: user.id,
+        teams: user.teams || [],
+      }))
     update({ teamId, body }).then(() => {
       refetch()
     })
