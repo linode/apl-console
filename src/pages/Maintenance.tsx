@@ -33,7 +33,7 @@ export default function (): React.ReactElement {
   const { appsEnabled, settings } = useSession()
   const canImportKeycloakUsers = settings?.otomi?.oidc?.authenticationLayer === 'dex' && appsEnabled?.keycloak
   const canDeleteGiteaUsers = appsEnabled?.gitea
-  const canDeleteHarborUsers = canImportKeycloakUsers && appsEnabled?.harbor
+  const canDeleteHarborUsers = appsEnabled?.harbor
   const { data } = useGetSettingsQuery({ ids: ['obj'] })
   const isObjStorageConfigured = (): boolean => {
     const linode: any = data?.obj?.provider?.type === 'linode' ? data.obj.provider.linode : {}
