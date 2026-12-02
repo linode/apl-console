@@ -214,6 +214,19 @@ describe('Maintenance Keycloak user import', () => {
     expect(importKeycloakUsers).toHaveBeenCalledTimes(1)
   })
 
+  it('keeps the dialog open while the import is running so the passwords are not lost', () => {
+    mockSession('dex', true)
+    const reset = jest.fn()
+    ;(useImportKeycloakUsersMutation as jest.Mock).mockReturnValue([importKeycloakUsers, { reset, isLoading: true }])
+
+    renderMaintenance()
+    fireEvent.click(screen.getByRole('button', { name: 'Import Keycloak users into Dex' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+
+    expect(reset).not.toHaveBeenCalled()
+    expect(screen.getByText('Import Keycloak users')).toBeInTheDocument()
+  })
+
   it('shows the generated password and teams of created users and the reason of skipped users', () => {
     mockSession('dex', true)
     ;(useImportKeycloakUsersMutation as jest.Mock).mockReturnValue([
@@ -327,6 +340,36 @@ describe('Maintenance Gitea user deletion', () => {
     expect(deleteUsers).toHaveBeenCalledWith({ dryRun: false })
   })
 
+  it('shows the error of users whose repositories could not be listed in the preview', () => {
+    mockSession()
+    mockMutations({
+      data: {
+        dryRun: true,
+        results: [
+          { username: 'carol', email: 'carol@example.com', status: 'failed', error: 'cannot list repositories' },
+        ],
+      },
+    })
+
+    renderMaintenance()
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Gitea users' }))
+
+    expect(screen.getByText('cannot list repositories')).toBeInTheDocument()
+  })
+
+  it('keeps the dialog open while the deletion is running so the results are not lost', () => {
+    mockSession()
+    const reset = jest.fn()
+    mockMutations({ data: previewData, reset }, { isLoading: true, reset })
+
+    renderMaintenance()
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Gitea users' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+
+    expect(reset).not.toHaveBeenCalled()
+    expect(screen.getByText('alice@example.com')).toBeInTheDocument()
+  })
+
   it('shows the status of each user and the error of failed users', () => {
     mockSession()
     mockMutations(
@@ -430,6 +473,19 @@ describe('Maintenance Harbor user deletion', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Delete 2 users' }))
 
     expect(deleteUsers).toHaveBeenCalledWith({ dryRun: false })
+  })
+
+  it('keeps the dialog open while the deletion is running so the results are not lost', () => {
+    mockSession()
+    const reset = jest.fn()
+    mockMutations({ data: previewData, reset }, { isLoading: true, reset })
+
+    renderMaintenance()
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Harbor users' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+
+    expect(reset).not.toHaveBeenCalled()
+    expect(screen.getByText('alice@example.com')).toBeInTheDocument()
   })
 
   it('shows the status of each user and the error of failed users', () => {

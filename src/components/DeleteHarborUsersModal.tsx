@@ -25,6 +25,7 @@ export default function DeleteHarborUsersModal({ open, handleClose }: Props) {
   const [deleteUsers, deletion] = useDeleteHarborUsersMutation()
 
   const close = () => {
+    if (preview.isLoading || deletion.isLoading) return
     preview.reset()
     deletion.reset()
     handleClose()
@@ -102,7 +103,7 @@ export default function DeleteHarborUsersModal({ open, handleClose }: Props) {
 
 function UserTable({ headCells, results }: { headCells: HeadCell[]; results: HarborUserResult[] }) {
   return (
-    <Box sx={{ mt: 2 }}>
+    <Box sx={{ mt: 2, maxHeight: '50vh', overflowY: 'auto', '& td': { overflowWrap: 'anywhere' } }}>
       <EnhancedTable disableSelect headCells={headCells} rows={results} idKey='username' orderByStart='username' />
     </Box>
   )

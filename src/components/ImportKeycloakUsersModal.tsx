@@ -26,6 +26,7 @@ export default function ImportKeycloakUsersModal({ open, handleClose }: Props) {
   const [importKeycloakUsers, { data, isLoading, reset }] = useImportKeycloakUsersMutation()
 
   const close = () => {
+    if (isLoading) return
     reset()
     handleClose()
   }
@@ -80,8 +81,17 @@ function ImportResults({ results }: { results: ImportResult[] }) {
           Save these passwords now. They are not stored and will not be shown again.
         </Alert>
       )}
-      <Box sx={{ mt: 2 }}>
-        <EnhancedTable disableSelect headCells={headCells} rows={results} idKey='email' orderByStart='email' />
+      <Box sx={{ mt: 2, maxHeight: '50vh', overflowY: 'auto', '& td': { overflowWrap: 'anywhere' } }}>
+        <EnhancedTable
+          disableSelect
+          headCells={headCells}
+          rows={results.map((result) => ({
+            ...result,
+            passwordOrReason: result.initialPassword ?? result.reason ?? '',
+          }))}
+          idKey='email'
+          orderByStart='email'
+        />
       </Box>
     </>
   )
