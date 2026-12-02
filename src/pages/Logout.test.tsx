@@ -1,16 +1,24 @@
 import { render } from '@testing-library/react'
 import { useDeleteCloudttyMutation, useLogoutMutation } from 'redux/otomiApi'
-import Logout from './Logout'
+import Logout, { rememberAuthTimeForLogout } from './Logout'
 
 const mockUseSession = jest.fn()
+const mockGetSession = jest.fn()
+const mockUnsubscribe = jest.fn()
 
 jest.mock('providers/Session', () => ({
   useSession: () => mockUseSession(),
 }))
 
 jest.mock('redux/otomiApi', () => ({
+  otomiApi: { endpoints: { getSession: { initiate: () => 'getSession' } } },
   useDeleteCloudttyMutation: jest.fn(),
   useLogoutMutation: jest.fn(),
+}))
+
+// dispatch(getSession.initiate()) returns a thenable with unsubscribe, like RTK Query does.
+jest.mock('redux/hooks', () => ({
+  useAppDispatch: () => () => Object.assign(mockGetSession(), { unsubscribe: mockUnsubscribe }),
 }))
 
 jest.mock('components/LoadingScreen', () => () => null)
@@ -27,6 +35,7 @@ describe('Logout', () => {
 
   beforeEach(() => {
     jest.clearAllMocks()
+    window.sessionStorage.clear()
     mockUseSession.mockReturnValue({ oboTeamId: 'team-one' })
     deleteCloudtty = jest.fn().mockReturnValue(Promise.resolve({}))
     ;(useDeleteCloudttyMutation as jest.Mock).mockReturnValue([deleteCloudtty])
@@ -105,6 +114,64 @@ describe('Logout', () => {
 
     await flush()
     expect(assign).toHaveBeenCalledWith('/platform-logout')
+  })
+
+  describe('after a re-login on /logout', () => {
+    let logout: jest.Mock
+
+    beforeEach(() => {
+      logout = jest.fn().mockReturnValue(Promise.resolve({}))
+      ;(useLogoutMutation as jest.Mock).mockReturnValue([logout])
+      rememberAuthTimeForLogout(1000)
+      // The first visit got this far before the 401 redirect.
+      window.sessionStorage.setItem('logoutStarted', '1')
+    })
+
+    it('does not check the session on a first visit', async () => {
+      window.sessionStorage.removeItem('logoutStarted')
+
+      render(<Logout />)
+
+      await flush()
+      expect(mockGetSession).not.toHaveBeenCalled()
+      expect(logout).toHaveBeenCalled()
+    })
+
+    it('finishes signing out after a silent SSO re-login (same auth time)', async () => {
+      mockGetSession.mockReturnValue(Promise.resolve({ data: { user: { authTime: 1000 } } }))
+
+      render(<Logout />)
+
+      await flush()
+      expect(mockUnsubscribe).toHaveBeenCalled()
+      expect(logout).toHaveBeenCalled()
+      expect(assign).toHaveBeenCalledWith('/platform-logout')
+      expect(window.sessionStorage.length).toBe(0)
+    })
+
+    it('keeps the user signed in after they entered credentials again (new auth time)', async () => {
+      mockGetSession.mockReturnValue(Promise.resolve({ data: { user: { authTime: 2000 } } }))
+
+      render(<Logout />)
+
+      await flush()
+      expect(deleteCloudtty).not.toHaveBeenCalled()
+      expect(logout).not.toHaveBeenCalled()
+      expect(assign).toHaveBeenCalledWith('/')
+      expect(window.sessionStorage.length).toBe(0)
+    })
+
+    it('signs out when the auth time is unknown', async () => {
+      rememberAuthTimeForLogout(undefined)
+      window.sessionStorage.setItem('logoutStarted', '1')
+      mockGetSession.mockReturnValue(Promise.resolve({ data: { user: { authTime: 2000 } } }))
+
+      render(<Logout />)
+
+      await flush()
+      expect(logout).toHaveBeenCalled()
+      expect(assign).toHaveBeenCalledWith('/platform-logout')
+    })
   })
 
   it('reloads without calling logout when fetchError is true', () => {

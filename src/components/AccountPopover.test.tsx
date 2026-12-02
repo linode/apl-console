@@ -11,6 +11,9 @@ jest.mock('providers/Session', () => ({
   useSession: () => mockUseSession(),
 }))
 
+// Sign out only navigates; the API calls happen on the Logout page.
+jest.mock('redux/otomiApi', () => ({}))
+
 jest.mock('./SettingMode', () => () => null)
 
 jest.mock('./modals/ResetPasswordModal', () => ({
@@ -28,8 +31,8 @@ jest.mock('./modals/ResetPasswordModal', () => ({
 const theme = createTheme({ palette: palette.light })
 theme.font = { normal: 'sans-serif', bold: 'sans-serif' }
 
-function renderPopover(settings: SessionContext['settings']) {
-  mockUseSession.mockReturnValue({ oboTeamId: 'team-one', settings })
+function renderPopover(settings: SessionContext['settings'], user?: SessionContext['user']) {
+  mockUseSession.mockReturnValue({ oboTeamId: 'team-one', settings, user })
   render(
     <MemoryRouter>
       <ThemeProvider theme={theme}>
@@ -81,5 +84,17 @@ describe('AccountPopover', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'Sign out' }))
 
     await waitFor(() => expect(screen.getByTestId('logout-page')).toBeInTheDocument())
+  })
+
+  it('remembers the auth time on sign out so /logout can detect a fresh login', async () => {
+    window.sessionStorage.clear()
+    renderPopover({ otomi: { oidc: { authenticationLayer: 'dex' } } }, {
+      authTime: 1764590000,
+    } as SessionContext['user'])
+
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Sign out' }))
+
+    await waitFor(() => expect(screen.getByTestId('logout-page')).toBeInTheDocument())
+    expect(window.sessionStorage.getItem('logoutAuthTime')).toBe('1764590000')
   })
 })

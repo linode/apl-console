@@ -4116,6 +4116,7 @@ export type GetSessionApiResponse = /** status 200 Get the session for the logge
     teams: string[]
     roles: string[]
     sub?: string
+    authTime?: number
   }
   sealedSecretsPEM?: string
   defaultPlatformAdminEmail?: string

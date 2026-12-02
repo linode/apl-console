@@ -4,6 +4,7 @@ import { alpha } from '@mui/material/styles'
 import React, { useState } from 'react'
 import { useHistory } from 'react-router-dom'
 import { useSession } from 'providers/Session'
+import { rememberAuthTimeForLogout } from 'pages/Logout'
 import MenuPopover from './MenuPopover'
 import { IconButtonAnimate } from './animate'
 import SettingMode from './SettingMode'
@@ -15,7 +16,7 @@ type Props = {
 
 export default function AccountPopover({ email }: Props) {
   const history = useHistory()
-  const { settings } = useSession()
+  const { settings, user } = useSession()
   const canResetPassword = settings?.otomi?.oidc?.authenticationLayer === 'dex'
   const [open, setOpen] = useState<HTMLElement | null>(null)
   const [resetPasswordOpen, setResetPasswordOpen] = useState(false)
@@ -34,6 +35,7 @@ export default function AccountPopover({ email }: Props) {
   }
 
   const handleLogout = () => {
+    rememberAuthTimeForLogout(user?.authTime)
     history.push('/logout')
   }
 
