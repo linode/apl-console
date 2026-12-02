@@ -436,19 +436,26 @@ describe('Maintenance Harbor user deletion', () => {
     ;(useDeleteHarborUsersMutation as jest.Mock).mockReturnValue([jest.fn(), { reset: jest.fn() }])
   })
 
-  it.each([
-    ['Harbor is disabled', { harbor: false }],
-    ['Keycloak is the authentication layer', { authenticationLayer: 'keycloak' }],
-    ['Keycloak is disabled', { keycloak: false }],
-  ])('hides the action when %s', (_case, session) => {
-    mockSession(session)
+  it('hides the action when Harbor is disabled', () => {
+    mockSession({ harbor: false })
 
     renderMaintenance()
 
     expect(screen.queryByRole('button', { name: 'Delete Harbor users' })).not.toBeInTheDocument()
   })
 
-  it('asks for a dry run first when Dex is the authentication layer and Keycloak and Harbor are enabled', () => {
+  it.each([
+    ['Keycloak is the authentication layer', { authenticationLayer: 'keycloak' }],
+    ['Keycloak is disabled', { keycloak: false }],
+  ])('shows the action when Harbor is enabled, also when %s', (_case, session) => {
+    mockSession(session)
+
+    renderMaintenance()
+
+    expect(screen.getByRole('button', { name: 'Delete Harbor users' })).toBeInTheDocument()
+  })
+
+  it('asks for a dry run first', () => {
     mockSession()
     mockMutations()
 
