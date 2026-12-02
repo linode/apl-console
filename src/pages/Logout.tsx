@@ -45,7 +45,7 @@ export default function Logout({ fetchError = false }: Props): React.ReactElemen
           const authTime = data?.user?.authTime
           if (authTimeAtClick && authTime && String(authTime) !== authTimeAtClick) {
             forgetLogout()
-            window.location.assign('/')
+            window.location.replace('/')
             return
           }
         }
@@ -55,7 +55,7 @@ export default function Logout({ fetchError = false }: Props): React.ReactElemen
         await logout()
         forgetLogout()
         clearLocalStorage('oboTeamId')
-        window.location.assign('/platform-logout')
+        window.location.replace('/platform-logout')
       }
       signOut()
     }

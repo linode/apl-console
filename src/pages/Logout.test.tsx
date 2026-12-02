@@ -24,7 +24,7 @@ jest.mock('redux/hooks', () => ({
 jest.mock('components/LoadingScreen', () => () => null)
 
 describe('Logout', () => {
-  let assign: jest.Mock
+  let replace: jest.Mock
   let reload: jest.Mock
   let deleteCloudtty: jest.Mock
 
@@ -39,10 +39,10 @@ describe('Logout', () => {
     mockUseSession.mockReturnValue({ oboTeamId: 'team-one' })
     deleteCloudtty = jest.fn().mockReturnValue(Promise.resolve({}))
     ;(useDeleteCloudttyMutation as jest.Mock).mockReturnValue([deleteCloudtty])
-    assign = jest.fn()
+    replace = jest.fn()
     reload = jest.fn()
     Object.defineProperty(window, 'location', {
-      value: { ...window.location, assign, reload },
+      value: { ...window.location, replace, reload },
       writable: true,
     })
   })
@@ -55,7 +55,7 @@ describe('Logout', () => {
 
     await flush()
     expect(logout).toHaveBeenCalled()
-    expect(assign).toHaveBeenCalledWith('/platform-logout')
+    expect(replace).toHaveBeenCalledWith('/platform-logout')
   })
 
   it('deletes the cloudtty shell before calling logout, and clears the team selection', async () => {
@@ -77,7 +77,7 @@ describe('Logout', () => {
     expect(deleteCloudtty).toHaveBeenCalledWith({ teamId: 'team-one' })
     expect(calls).toEqual(['deleteCloudtty', 'logout'])
     expect(window.localStorage.getItem('oboTeamId')).toBeNull()
-    expect(assign).toHaveBeenCalledWith('/platform-logout')
+    expect(replace).toHaveBeenCalledWith('/platform-logout')
   })
 
   it('skips the cloudtty cleanup when no team is selected', async () => {
@@ -90,7 +90,7 @@ describe('Logout', () => {
     await flush()
     expect(deleteCloudtty).not.toHaveBeenCalled()
     expect(logout).toHaveBeenCalled()
-    expect(assign).toHaveBeenCalledWith('/platform-logout')
+    expect(replace).toHaveBeenCalledWith('/platform-logout')
   })
 
   it('still logs out when the cloudtty cleanup fails', async () => {
@@ -102,7 +102,7 @@ describe('Logout', () => {
 
     await flush()
     expect(logout).toHaveBeenCalled()
-    expect(assign).toHaveBeenCalledWith('/platform-logout')
+    expect(replace).toHaveBeenCalledWith('/platform-logout')
   })
 
   it('still redirects to /platform-logout when the apl-api logout call fails', async () => {
@@ -113,7 +113,7 @@ describe('Logout', () => {
     render(<Logout />)
 
     await flush()
-    expect(assign).toHaveBeenCalledWith('/platform-logout')
+    expect(replace).toHaveBeenCalledWith('/platform-logout')
   })
 
   describe('after a re-login on /logout', () => {
@@ -145,7 +145,7 @@ describe('Logout', () => {
       await flush()
       expect(mockUnsubscribe).toHaveBeenCalled()
       expect(logout).toHaveBeenCalled()
-      expect(assign).toHaveBeenCalledWith('/platform-logout')
+      expect(replace).toHaveBeenCalledWith('/platform-logout')
       expect(window.sessionStorage.length).toBe(0)
     })
 
@@ -157,7 +157,7 @@ describe('Logout', () => {
       await flush()
       expect(deleteCloudtty).not.toHaveBeenCalled()
       expect(logout).not.toHaveBeenCalled()
-      expect(assign).toHaveBeenCalledWith('/')
+      expect(replace).toHaveBeenCalledWith('/')
       expect(window.sessionStorage.length).toBe(0)
     })
 
@@ -170,7 +170,7 @@ describe('Logout', () => {
 
       await flush()
       expect(logout).toHaveBeenCalled()
-      expect(assign).toHaveBeenCalledWith('/platform-logout')
+      expect(replace).toHaveBeenCalledWith('/platform-logout')
     })
   })
 
