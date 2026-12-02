@@ -1,10 +1,12 @@
 import React from 'react'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
+import type { EnhancedTableProps } from './EnhancedTable'
 import Users from './Users'
 
 let mockThemeView = 'platform'
 let mockOboTeamId = 'admin'
+const mockUpdate = jest.fn()
 
 jest.mock('hooks/useSettings', () => ({
   __esModule: true,
@@ -12,7 +14,7 @@ jest.mock('hooks/useSettings', () => ({
 }))
 jest.mock('providers/Session', () => ({
   useSession: () => ({
-    user: { isPlatformAdmin: true },
+    user: { isPlatformAdmin: false, isTeamAdmin: true, email: 'team-admin@example.com' },
     oboTeamId: mockOboTeamId,
     settings: { otomi: { hasExternalIDP: false } },
   }),
@@ -27,7 +29,7 @@ jest.mock('react-i18next', () => ({
   }),
 }))
 jest.mock('redux/otomiApi', () => ({
-  useEditTeamUsersMutation: () => [jest.fn()],
+  useEditTeamUsersMutation: () => [mockUpdate],
 }))
 jest.mock('./HeaderTitle', () => ({
   __esModule: true,
@@ -35,7 +37,17 @@ jest.mock('./HeaderTitle', () => ({
 }))
 jest.mock('./EnhancedTable', () => ({
   __esModule: true,
-  default: () => null,
+  default: ({ rows, headCells }: EnhancedTableProps) => (
+    <div>
+      {rows.map((row) => (
+        <div key={row.id}>
+          {headCells.map((cell) => (
+            <div key={cell.id}>{cell.renderer?.(row)}</div>
+          ))}
+        </div>
+      ))}
+    </div>
+  ),
 }))
 
 describe('user directory navigation', () => {
@@ -59,6 +71,57 @@ describe('user directory navigation', () => {
       </MemoryRouter>,
     )
     expect(screen.queryByRole('link', { name: 'New User' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Update Users' })).toBeDisabled()
+  })
+
+  it.each([
+    { teams: ['beta'], expectedTeams: ['beta', 'alpha'] },
+    { teams: ['beta', 'alpha'], expectedTeams: ['beta'] },
+  ])('submits only the changed user with memberships $expectedTeams', async ({ teams, expectedTeams }) => {
+    mockThemeView = 'team'
+    mockOboTeamId = 'alpha'
+    mockUpdate.mockReset().mockResolvedValue({ data: [] })
+    const refetch = jest.fn()
+    render(
+      <MemoryRouter>
+        <Users
+          users={[
+            { id: 'platform-admin', email: 'platform-admin@example.com', isPlatformAdmin: true, teams: [] },
+            { id: 'team-admin', email: 'team-admin@example.com', isTeamAdmin: true, teams: ['alpha'] },
+            { id: 'other-user', email: 'other@example.com', teams },
+          ]}
+          teamId='alpha'
+          refetch={refetch}
+        />
+      </MemoryRouter>,
+    )
+
+    const checkboxes = screen.getAllByRole('checkbox')
+    expect(checkboxes[0]).toBeDisabled()
+    expect(checkboxes[1]).toBeDisabled()
+    fireEvent.click(checkboxes[2])
+    fireEvent.click(screen.getByRole('button', { name: 'Update Users' }))
+
+    expect(mockUpdate).toHaveBeenCalledTimes(1)
+    expect(mockUpdate).toHaveBeenCalledWith({
+      teamId: 'alpha',
+      body: [{ id: 'other-user', teams: expectedTeams }],
+    })
+    await waitFor(() => expect(refetch).toHaveBeenCalledTimes(1))
+  })
+
+  it('disables submission after a membership change is undone', () => {
+    mockThemeView = 'team'
+    mockOboTeamId = 'alpha'
+    render(
+      <MemoryRouter>
+        <Users users={[{ id: 'user', email: 'user@example.com', teams: [] }]} teamId='alpha' refetch={jest.fn()} />
+      </MemoryRouter>,
+    )
+
+    fireEvent.click(screen.getByRole('checkbox'))
+    expect(screen.getByRole('button', { name: 'Update Users' })).toBeEnabled()
+    fireEvent.click(screen.getByRole('checkbox'))
     expect(screen.getByRole('button', { name: 'Update Users' })).toBeDisabled()
   })
 })
