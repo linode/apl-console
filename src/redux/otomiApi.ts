@@ -233,6 +233,13 @@ const injectedRtkApi = api.injectEndpoints({
         params: { dryRun: queryArg.dryRun },
       }),
     }),
+    deleteHarborUsers: build.mutation<DeleteHarborUsersApiResponse, DeleteHarborUsersApiArg>({
+      query: (queryArg) => ({
+        url: `/v1/maintenance/delete-harbor-users`,
+        method: 'POST',
+        params: { dryRun: queryArg.dryRun },
+      }),
+    }),
     getAllUsers: build.query<GetAllUsersApiResponse, GetAllUsersApiArg>({
       query: () => ({ url: `/v1/users` }),
     }),
@@ -3057,6 +3064,19 @@ export type DeleteGiteaUsersApiArg = {
   /** Only list the users that would be deleted */
   dryRun?: boolean
 }
+export type DeleteHarborUsersApiResponse = /** status 200 Per-user deletion result */ {
+  dryRun: boolean
+  results: {
+    username: string
+    email?: string
+    status: 'deleted' | 'failed' | 'dry-run'
+    error?: string
+  }[]
+}
+export type DeleteHarborUsersApiArg = {
+  /** Only list the users that would be deleted */
+  dryRun?: boolean
+}
 export type GetAllUsersApiResponse = /** status 200 Successfully obtained all users configuration */ {
   id?: string
   email: string
@@ -4837,6 +4857,7 @@ export const {
   useDeleteCloudttyMutation,
   useImportKeycloakUsersMutation,
   useDeleteGiteaUsersMutation,
+  useDeleteHarborUsersMutation,
   useGetAllUsersQuery,
   useCreateUserMutation,
   useGetUserQuery,
