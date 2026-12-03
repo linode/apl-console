@@ -1,5 +1,5 @@
 import LoadingButton from '@mui/material/Button'
-import { Box } from '@mui/material'
+import { Box, MenuItem } from '@mui/material'
 import { yupResolver } from '@hookform/resolvers/yup'
 import ControlledCheckbox from 'components/forms/ControlledCheckbox'
 import { TextField } from 'components/forms/TextField'
@@ -36,6 +36,7 @@ interface OtomiSettings extends Omit<PlatformSettingsFormValues, 'globalPullSecr
   useORCS?: boolean
   aiEnabled?: boolean
   git?: unknown
+  oidc?: { authenticationLayer?: PlatformSettingsFormValues['authenticationLayer'] }
 
   [key: string]: unknown
 }
@@ -43,6 +44,7 @@ interface OtomiSettings extends Omit<PlatformSettingsFormValues, 'globalPullSecr
 const EMPTY_FORM_VALUES: PlatformSettingsFormValues = {
   hasExternalDNS: false,
   hasExternalIDP: false,
+  authenticationLayer: 'dex',
   version: '',
   globalPullSecret: {
     username: '',
@@ -73,6 +75,8 @@ export default function PlatformSettingsPage() {
       hasExternalDNS: otomiSettings.hasExternalDNS ?? false,
 
       hasExternalIDP: otomiSettings.hasExternalIDP ?? false,
+
+      authenticationLayer: otomiSettings.oidc?.authenticationLayer ?? 'dex',
 
       version: otomiSettings.version ?? '',
 
@@ -105,6 +109,8 @@ export default function PlatformSettingsPage() {
     control,
     register,
     reset,
+    watch,
+    setValue,
     handleSubmit,
     formState: { errors, isDirty },
   } = methods
@@ -123,6 +129,7 @@ export default function PlatformSettingsPage() {
 
       hasExternalDNS: values.hasExternalDNS,
       hasExternalIDP: values.hasExternalIDP,
+      oidc: { ...otomiSettings.oidc, authenticationLayer: values.authenticationLayer },
       version: values.version,
 
       globalPullSecret: hasGlobalPullSecretValues(values.globalPullSecret) ? values.globalPullSecret : null,
@@ -173,6 +180,25 @@ export default function PlatformSettingsPage() {
                 helperText='The platform release version used by App Platform.'
                 width='fullwidth'
               />
+            </Box>
+
+            <Box>
+              <TextField
+                {...register('authenticationLayer')}
+                label='Authentication layer'
+                value={watch('authenticationLayer')}
+                onChange={(event) =>
+                  setValue('authenticationLayer', event.target.value, {
+                    shouldDirty: true,
+                  })
+                }
+                helperText='The identity provider that the console and platform apps authenticate against.'
+                width='fullwidth'
+                select
+              >
+                <MenuItem value='dex'>Dex</MenuItem>
+                <MenuItem value='keycloak'>Keycloak</MenuItem>
+              </TextField>
             </Box>
 
             <Divider sx={{ mb: 2 }} />
