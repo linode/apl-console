@@ -1,20 +1,18 @@
 import { ThemeProvider, createTheme } from '@mui/material/styles'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { SessionContext } from 'providers/Session'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Route } from 'react-router-dom'
 import palette from 'theme/palette'
 import AccountPopover from './AccountPopover'
 
 const mockUseSession = jest.fn()
-const mockDeleteCloudtty = jest.fn()
 
 jest.mock('providers/Session', () => ({
   useSession: () => mockUseSession(),
 }))
 
-jest.mock('redux/otomiApi', () => ({
-  useDeleteCloudttyMutation: () => [mockDeleteCloudtty],
-}))
+// Sign out only navigates; the API calls happen on the Logout page.
+jest.mock('redux/otomiApi', () => ({}))
 
 jest.mock('./SettingMode', () => () => null)
 
@@ -33,12 +31,15 @@ jest.mock('./modals/ResetPasswordModal', () => ({
 const theme = createTheme({ palette: palette.light })
 theme.font = { normal: 'sans-serif', bold: 'sans-serif' }
 
-function renderPopover(settings: SessionContext['settings']) {
-  mockUseSession.mockReturnValue({ oboTeamId: 'team-one', settings })
+function renderPopover(settings: SessionContext['settings'], user?: SessionContext['user']) {
+  mockUseSession.mockReturnValue({ oboTeamId: 'team-one', settings, user })
   render(
     <MemoryRouter>
       <ThemeProvider theme={theme}>
         <AccountPopover email='user@example.com' />
+        <Route path='/logout'>
+          <div data-testid='logout-page' />
+        </Route>
       </ThemeProvider>
     </MemoryRouter>,
   )
@@ -48,7 +49,6 @@ function renderPopover(settings: SessionContext['settings']) {
 describe('AccountPopover', () => {
   beforeEach(() => {
     jest.clearAllMocks()
-    mockDeleteCloudtty.mockResolvedValue({})
   })
 
   it('hides self-service password reset for Keycloak', () => {
@@ -83,6 +83,18 @@ describe('AccountPopover', () => {
 
     fireEvent.click(screen.getByRole('menuitem', { name: 'Sign out' }))
 
-    await waitFor(() => expect(mockDeleteCloudtty).toHaveBeenCalledWith({ teamId: 'team-one' }))
+    await waitFor(() => expect(screen.getByTestId('logout-page')).toBeInTheDocument())
+  })
+
+  it('remembers the auth time on sign out so /logout can detect a fresh login', async () => {
+    window.sessionStorage.clear()
+    renderPopover({ otomi: { oidc: { authenticationLayer: 'dex' } } }, {
+      authTime: 1764590000,
+    } as SessionContext['user'])
+
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Sign out' }))
+
+    await waitFor(() => expect(screen.getByTestId('logout-page')).toBeInTheDocument())
+    expect(window.sessionStorage.getItem('logoutAuthTime')).toBe('1764590000')
   })
 })

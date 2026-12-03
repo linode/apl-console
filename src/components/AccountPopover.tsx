@@ -2,10 +2,9 @@ import KeyOutlinedIcon from '@mui/icons-material/KeyOutlined'
 import { Avatar, Box, Divider, ListItemIcon, MenuItem, Typography } from '@mui/material'
 import { alpha } from '@mui/material/styles'
 import React, { useState } from 'react'
-import { useDeleteCloudttyMutation } from 'redux/otomiApi'
-import { clearLocalStorage } from 'hooks/useLocalStorage'
 import { useHistory } from 'react-router-dom'
 import { useSession } from 'providers/Session'
+import { rememberAuthTimeForLogout } from 'pages/Logout'
 import MenuPopover from './MenuPopover'
 import { IconButtonAnimate } from './animate'
 import SettingMode from './SettingMode'
@@ -17,11 +16,10 @@ type Props = {
 
 export default function AccountPopover({ email }: Props) {
   const history = useHistory()
-  const { oboTeamId, settings } = useSession()
+  const { settings, user } = useSession()
   const canResetPassword = settings?.otomi?.oidc?.authenticationLayer === 'dex'
   const [open, setOpen] = useState<HTMLElement | null>(null)
   const [resetPasswordOpen, setResetPasswordOpen] = useState(false)
-  const [deleteCloudtty] = useDeleteCloudttyMutation()
 
   const handleOpen = (event: React.MouseEvent<HTMLElement>) => {
     setOpen(event.currentTarget)
@@ -37,10 +35,8 @@ export default function AccountPopover({ email }: Props) {
   }
 
   const handleLogout = () => {
-    deleteCloudtty({ teamId: oboTeamId }).finally(() => {
-      clearLocalStorage('oboTeamId')
-      history.push('/logout')
-    })
+    rememberAuthTimeForLogout(user?.authTime)
+    history.push('/logout')
   }
 
   return (
