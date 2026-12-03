@@ -11,6 +11,8 @@ export default function ThemeViewInitializer() {
   const { onChangeView } = useSettings()
 
   useEffect(() => {
+    // No session is fetched on /logout, so there is no user to base the view on.
+    if (!user) return
     const { isPlatformAdmin } = user
     if (!isPlatformAdmin) onChangeView({ target: { value: 'team' } } as React.ChangeEvent<HTMLInputElement>)
   }, [])
