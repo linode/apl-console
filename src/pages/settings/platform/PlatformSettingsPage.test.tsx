@@ -15,6 +15,7 @@ let mockSettingsData: Record<string, unknown> | undefined
 let mockIsLoading = false
 let mockIsFetching = false
 let mockIsUpdating = false
+let mockAppsEnabled: Record<string, boolean> = {}
 
 jest.mock('@hookform/resolvers/yup', () => ({
   yupResolver:
@@ -42,6 +43,7 @@ jest.mock('utils/snack', () => ({
 jest.mock('providers/Session', () => ({
   useSession: () => ({
     refetchSettings: mockRefetchSettings,
+    appsEnabled: mockAppsEnabled,
   }),
 }))
 
@@ -83,6 +85,36 @@ jest.mock('components/Section', () => ({
       {children}
     </section>
   ),
+}))
+
+jest.mock('components/Modal', () => ({
+  __esModule: true,
+  default: ({
+    open,
+    title,
+    children,
+    handleClose,
+    handleAction,
+    actionButtonText,
+  }: {
+    open: boolean
+    title: string
+    children: React.ReactNode
+    handleClose: () => void
+    handleAction: () => void
+    actionButtonText: string
+  }) =>
+    open ? (
+      <div role='dialog' aria-label={title}>
+        {children}
+        <button type='button' onClick={handleClose}>
+          Cancel
+        </button>
+        <button type='button' onClick={handleAction}>
+          {actionButtonText}
+        </button>
+      </div>
+    ) : null,
 }))
 
 jest.mock('components/Divider', () => ({
@@ -277,6 +309,7 @@ describe('PlatformSettingsPage', () => {
     mockIsLoading = false
     mockIsFetching = false
     mockIsUpdating = false
+    mockAppsEnabled = { dex: true, keycloak: true }
 
     mockEditSettings.mockReturnValue({
       unwrap: mockUnwrap,
@@ -407,8 +440,37 @@ describe('PlatformSettingsPage', () => {
     await user.selectOptions(authenticationLayer, 'dex')
     await user.click(screen.getByRole('button', { name: 'Save Changes' }))
 
+    expect(mockEditSettings).not.toHaveBeenCalled()
+
+    await user.click(within(screen.getByRole('dialog', { name: 'Change authentication layer' })).getByText('Change'))
+
     await waitFor(() => expect(mockEditSettings).toHaveBeenCalledTimes(1))
     expect(mockEditSettings.mock.calls[0][0].body.otomi.oidc).toEqual({ authenticationLayer: 'dex' })
+  })
+
+  it('does not save the authentication layer change when the warning is cancelled', async () => {
+    const user = userEvent.setup()
+
+    render(<PlatformSettingsPage />)
+
+    await user.selectOptions(await screen.findByLabelText('Authentication layer'), 'keycloak')
+    await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+    await user.click(within(screen.getByRole('dialog', { name: 'Change authentication layer' })).getByText('Cancel'))
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(mockEditSettings).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['Keycloak is disabled', { dex: true, keycloak: false }],
+    ['Dex is disabled', { dex: false, keycloak: true }],
+  ])('hides the authentication layer when %s', async (_case, appsEnabled) => {
+    mockAppsEnabled = appsEnabled
+
+    render(<PlatformSettingsPage />)
+
+    await screen.findByLabelText('Platform version')
+    expect(screen.queryByLabelText('Authentication layer')).not.toBeInTheDocument()
   })
 
   it('omits Git settings from the submitted payload', async () => {

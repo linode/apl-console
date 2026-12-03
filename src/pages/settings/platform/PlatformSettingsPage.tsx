@@ -1,5 +1,5 @@
 import LoadingButton from '@mui/material/Button'
-import { Box, MenuItem } from '@mui/material'
+import { Box, MenuItem, Typography } from '@mui/material'
 import { yupResolver } from '@hookform/resolvers/yup'
 import ControlledCheckbox from 'components/forms/ControlledCheckbox'
 import { TextField } from 'components/forms/TextField'
@@ -7,13 +7,14 @@ import { LandingHeader } from 'components/LandingHeader'
 import { useHistory } from 'react-router-dom'
 import Section from 'components/Section'
 import PaperLayout from 'layouts/Paper'
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { FormProvider, useForm } from 'react-hook-form'
 import { useSession } from 'providers/Session'
 import { useEditSettingsMutation, useGetSettingsQuery } from 'redux/otomiApi'
 import KeyValue from 'components/forms/KeyValue'
 import { Divider } from 'components/Divider'
 import FormRow from 'components/forms/FormRow'
+import Modal from 'components/Modal'
 import snack from 'utils/snack'
 import { PlatformSettingsFormValues, platformSettingsSchema } from './platform-settings.validator'
 
@@ -59,8 +60,10 @@ const hasGlobalPullSecretValues = (globalPullSecret: PlatformSettingsFormValues[
   Boolean(globalPullSecret.username || globalPullSecret.password || globalPullSecret.email || globalPullSecret.server)
 
 export default function PlatformSettingsPage() {
-  const { refetchSettings } = useSession()
+  const { refetchSettings, appsEnabled } = useSession()
   const history = useHistory()
+  const canChangeAuthenticationLayer = Boolean(appsEnabled?.dex && appsEnabled?.keycloak)
+  const [settingsToConfirm, setSettingsToConfirm] = useState<PlatformSettingsFormValues>()
 
   const { data, isLoading, isFetching, refetch } = useGetSettingsQuery({
     ids: ['otomi'],
@@ -122,6 +125,17 @@ export default function PlatformSettingsPage() {
   }, [data, formValues, reset])
 
   const onSubmit = async (values: PlatformSettingsFormValues) => {
+    if (values.authenticationLayer !== formValues.authenticationLayer) setSettingsToConfirm(values)
+    else await saveSettings(values)
+  }
+
+  const confirmAuthenticationLayerChange = async () => {
+    const values = settingsToConfirm
+    setSettingsToConfirm(undefined)
+    await saveSettings(values)
+  }
+
+  const saveSettings = async (values: PlatformSettingsFormValues) => {
     const { git: _git, ...otomiSettingsWithoutGit } = otomiSettings
 
     const updatedOtomiSettings = {
@@ -182,24 +196,26 @@ export default function PlatformSettingsPage() {
               />
             </Box>
 
-            <Box>
-              <TextField
-                {...register('authenticationLayer')}
-                label='Authentication layer'
-                value={watch('authenticationLayer')}
-                onChange={(event) =>
-                  setValue('authenticationLayer', event.target.value, {
-                    shouldDirty: true,
-                  })
-                }
-                helperText='The identity provider that the console and platform apps authenticate against.'
-                width='fullwidth'
-                select
-              >
-                <MenuItem value='dex'>Dex</MenuItem>
-                <MenuItem value='keycloak'>Keycloak</MenuItem>
-              </TextField>
-            </Box>
+            {canChangeAuthenticationLayer && (
+              <Box>
+                <TextField
+                  {...register('authenticationLayer')}
+                  label='Authentication layer'
+                  value={watch('authenticationLayer')}
+                  onChange={(event) =>
+                    setValue('authenticationLayer', event.target.value, {
+                      shouldDirty: true,
+                    })
+                  }
+                  helperText='The identity provider that the console and platform apps authenticate against.'
+                  width='fullwidth'
+                  select
+                >
+                  <MenuItem value='dex'>Dex</MenuItem>
+                  <MenuItem value='keycloak'>Keycloak</MenuItem>
+                </TextField>
+              </Box>
+            )}
 
             <Divider sx={{ mb: 2 }} />
 
@@ -321,6 +337,19 @@ export default function PlatformSettingsPage() {
           </LoadingButton>
         </Box>
       </form>
+      <Modal
+        open={Boolean(settingsToConfirm)}
+        title='Change authentication layer'
+        handleClose={() => setSettingsToConfirm(undefined)}
+        handleAction={confirmAuthenticationLayerChange}
+        actionButtonText='Change'
+      >
+        <Typography>
+          Every user will log in through {settingsToConfirm?.authenticationLayer === 'dex' ? 'Dex' : 'Keycloak'}. Users
+          without an account there can no longer log in to the Console and the platform apps. Follow the migration guide
+          before changing the authentication layer.
+        </Typography>
+      </Modal>
     </FormProvider>
   )
 
