@@ -127,6 +127,8 @@ export default function SessionProvider({ children }: Props): React.ReactElement
   }, [isDirty])
 
   // END HOOKS
+  // Nothing was fetched, so the user checks below would misfire on a full page load of /logout.
+  if (skipFetch) return <Context.Provider value={ctx}>{children}</Context.Provider>
   if (isLoadingSession) return <LoadingScreen />
   // if an error occured we keep rendering and let the error component show what happened
   // no error and we stopped loading, so we can check the user
