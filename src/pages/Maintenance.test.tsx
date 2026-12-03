@@ -7,6 +7,7 @@ import { useSession } from 'providers/Session'
 import {
   useCreateObjWizardMutation,
   useDeleteGiteaUsersMutation,
+  useDeleteHarborUsersMutation,
   useGetSettingsQuery,
   useImportKeycloakUsersMutation,
 } from 'redux/otomiApi'
@@ -22,6 +23,7 @@ jest.mock('redux/otomiApi', () => ({
   useGetSettingsQuery: jest.fn(),
   useImportKeycloakUsersMutation: jest.fn(),
   useDeleteGiteaUsersMutation: jest.fn(),
+  useDeleteHarborUsersMutation: jest.fn(),
 }))
 
 jest.mock(
@@ -78,6 +80,7 @@ describe('Maintenance Object Storage wizard', () => {
     ;(useCreateObjWizardMutation as jest.Mock).mockReturnValue([create])
     ;(useImportKeycloakUsersMutation as jest.Mock).mockReturnValue([jest.fn(), { reset: jest.fn() }])
     ;(useDeleteGiteaUsersMutation as jest.Mock).mockReturnValue([jest.fn(), { reset: jest.fn() }])
+    ;(useDeleteHarborUsersMutation as jest.Mock).mockReturnValue([jest.fn(), { reset: jest.fn() }])
   })
 
   afterEach(() => {
@@ -187,6 +190,7 @@ describe('Maintenance Keycloak user import', () => {
     importKeycloakUsers.mockReturnValue({ unwrap: () => Promise.resolve() })
     ;(useImportKeycloakUsersMutation as jest.Mock).mockReturnValue([importKeycloakUsers, { reset: jest.fn() }])
     ;(useDeleteGiteaUsersMutation as jest.Mock).mockReturnValue([jest.fn(), { reset: jest.fn() }])
+    ;(useDeleteHarborUsersMutation as jest.Mock).mockReturnValue([jest.fn(), { reset: jest.fn() }])
   })
 
   it.each([
@@ -287,6 +291,7 @@ describe('Maintenance Gitea user deletion', () => {
     previewUsers.mockReturnValue({ unwrap: () => Promise.resolve() })
     deleteUsers.mockReturnValue({ unwrap: () => Promise.resolve() })
     ;(useDeleteGiteaUsersMutation as jest.Mock).mockReturnValue([jest.fn(), { reset: jest.fn() }])
+    ;(useDeleteHarborUsersMutation as jest.Mock).mockReturnValue([jest.fn(), { reset: jest.fn() }])
   })
 
   it('hides the action when Gitea is disabled', () => {
@@ -386,5 +391,130 @@ describe('Maintenance Gitea user deletion', () => {
     expect(screen.getByText('Deleted Gitea users')).toBeInTheDocument()
     expect(screen.getByText('deleted')).toBeInTheDocument()
     expect(screen.getByText('user is last owner of org')).toBeInTheDocument()
+  })
+})
+
+describe('Maintenance Harbor user deletion', () => {
+  const previewUsers = jest.fn()
+  const deleteUsers = jest.fn()
+  const previewData = {
+    dryRun: true,
+    results: [
+      { username: 'alice', email: 'alice@example.com', status: 'dry-run' },
+      { username: 'bob', email: 'bob@example.com', status: 'dry-run' },
+    ],
+  }
+
+  function mockSession({ authenticationLayer = 'dex', keycloak = true, harbor = true } = {}) {
+    ;(useSession as jest.Mock).mockReturnValue({
+      user: { isPlatformAdmin: true },
+      appsEnabled: { keycloak, harbor },
+      settings: { otomi: { oidc: { authenticationLayer } } },
+      objectStorage: { showWizard: false, objStorageRegions: [] },
+    })
+  }
+
+  // The modal calls the hook twice per render: first for the preview, then for the deletion
+  function mockMutations(previewState = {}, deletionState = {}) {
+    let calls = 0
+    ;(useDeleteHarborUsersMutation as jest.Mock).mockImplementation(() => {
+      calls += 1
+      return calls % 2 === 1
+        ? [previewUsers, { reset: jest.fn(), ...previewState }]
+        : [deleteUsers, { reset: jest.fn(), ...deletionState }]
+    })
+  }
+
+  beforeEach(() => {
+    jest.clearAllMocks()
+    ;(useGetSettingsQuery as jest.Mock).mockReturnValue({ data: { obj: {} } })
+    ;(useCreateObjWizardMutation as jest.Mock).mockReturnValue([jest.fn()])
+    ;(useImportKeycloakUsersMutation as jest.Mock).mockReturnValue([jest.fn(), { reset: jest.fn() }])
+    ;(useDeleteGiteaUsersMutation as jest.Mock).mockReturnValue([jest.fn(), { reset: jest.fn() }])
+    previewUsers.mockReturnValue({ unwrap: () => Promise.resolve() })
+    deleteUsers.mockReturnValue({ unwrap: () => Promise.resolve() })
+    ;(useDeleteHarborUsersMutation as jest.Mock).mockReturnValue([jest.fn(), { reset: jest.fn() }])
+  })
+
+  it('hides the action when Harbor is disabled', () => {
+    mockSession({ harbor: false })
+
+    renderMaintenance()
+
+    expect(screen.queryByRole('button', { name: 'Delete Harbor users' })).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['Keycloak is the authentication layer', { authenticationLayer: 'keycloak' }],
+    ['Keycloak is disabled', { keycloak: false }],
+  ])('shows the action when Harbor is enabled, also when %s', (_case, session) => {
+    mockSession(session)
+
+    renderMaintenance()
+
+    expect(screen.getByRole('button', { name: 'Delete Harbor users' })).toBeInTheDocument()
+  })
+
+  it('asks for a dry run first', () => {
+    mockSession()
+    mockMutations()
+
+    renderMaintenance()
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Harbor users' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Show users' }))
+
+    expect(previewUsers).toHaveBeenCalledWith({ dryRun: true })
+    expect(deleteUsers).not.toHaveBeenCalled()
+  })
+
+  it('lists the users with their email, then deletes them after confirming', () => {
+    mockSession()
+    mockMutations({ data: previewData })
+
+    renderMaintenance()
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Harbor users' }))
+
+    expect(screen.getByText('alice@example.com')).toBeInTheDocument()
+    expect(screen.getByText('bob@example.com')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete 2 users' }))
+
+    expect(deleteUsers).toHaveBeenCalledWith({ dryRun: false })
+  })
+
+  it('keeps the dialog open while the deletion is running so the results are not lost', () => {
+    mockSession()
+    const reset = jest.fn()
+    mockMutations({ data: previewData, reset }, { isLoading: true, reset })
+
+    renderMaintenance()
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Harbor users' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+
+    expect(reset).not.toHaveBeenCalled()
+    expect(screen.getByText('alice@example.com')).toBeInTheDocument()
+  })
+
+  it('shows the status of each user and the error of failed users', () => {
+    mockSession()
+    mockMutations(
+      { data: previewData },
+      {
+        data: {
+          dryRun: false,
+          results: [
+            { username: 'alice', email: 'alice@example.com', status: 'deleted' },
+            { username: 'bob', email: 'bob@example.com', status: 'failed', error: 'harbor down' },
+          ],
+        },
+      },
+    )
+
+    renderMaintenance()
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Harbor users' }))
+
+    expect(screen.getByText('Deleted Harbor users')).toBeInTheDocument()
+    expect(screen.getByText('deleted')).toBeInTheDocument()
+    expect(screen.getByText('harbor down')).toBeInTheDocument()
   })
 })
