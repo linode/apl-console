@@ -15,6 +15,7 @@ let mockSettingsData: Record<string, unknown> | undefined
 let mockIsLoading = false
 let mockIsFetching = false
 let mockIsUpdating = false
+let mockAppsEnabled: Record<string, boolean> = {}
 
 jest.mock('@hookform/resolvers/yup', () => ({
   yupResolver:
@@ -42,6 +43,7 @@ jest.mock('utils/snack', () => ({
 jest.mock('providers/Session', () => ({
   useSession: () => ({
     refetchSettings: mockRefetchSettings,
+    appsEnabled: mockAppsEnabled,
   }),
 }))
 
@@ -85,6 +87,36 @@ jest.mock('components/Section', () => ({
   ),
 }))
 
+jest.mock('components/Modal', () => ({
+  __esModule: true,
+  default: ({
+    open,
+    title,
+    children,
+    handleClose,
+    handleAction,
+    actionButtonText,
+  }: {
+    open: boolean
+    title: string
+    children: React.ReactNode
+    handleClose: () => void
+    handleAction: () => void
+    actionButtonText: string
+  }) =>
+    open ? (
+      <div role='dialog' aria-label={title}>
+        {children}
+        <button type='button' onClick={handleClose}>
+          Cancel
+        </button>
+        <button type='button' onClick={handleAction}>
+          {actionButtonText}
+        </button>
+      </div>
+    ) : null,
+}))
+
 jest.mock('components/Divider', () => ({
   Divider: () => <hr />,
 }))
@@ -104,8 +136,9 @@ jest.mock('components/forms/TextField', () => ({
         errorText?: string
         helperText?: string
         error?: boolean
+        select?: boolean
       }
-    >(({ label, errorText, helperText, error, id, name, ...inputProps }, ref) => {
+    >(({ label, errorText, helperText, error, id, name, select, children, ...inputProps }, ref) => {
       const hasError = Boolean(error)
       const inputId = id ?? name ?? label
 
@@ -113,7 +146,20 @@ jest.mock('components/forms/TextField', () => ({
         <div>
           <label htmlFor={inputId}>{label}</label>
 
-          <input ref={ref} id={inputId} name={name} aria-invalid={hasError} {...inputProps} />
+          {select ? (
+            <select
+              id={inputId}
+              name={name}
+              value={inputProps.value}
+              onChange={inputProps.onChange as unknown as React.ChangeEventHandler<HTMLSelectElement>}
+            >
+              {React.Children.map(children as React.ReactElement[], (option) => (
+                <option value={option.props.value}>{option.props.children}</option>
+              ))}
+            </select>
+          ) : (
+            <input ref={ref} id={inputId} name={name} aria-invalid={hasError} {...inputProps} />
+          )}
 
           {errorText && <div role='alert'>{errorText}</div>}
           {helperText && <div>{helperText}</div>}
@@ -263,6 +309,7 @@ describe('PlatformSettingsPage', () => {
     mockIsLoading = false
     mockIsFetching = false
     mockIsUpdating = false
+    mockAppsEnabled = { dex: true, keycloak: true }
 
     mockEditSettings.mockReturnValue({
       unwrap: mockUnwrap,
@@ -348,6 +395,7 @@ describe('PlatformSettingsPage', () => {
         otomi: {
           hasExternalDNS: false,
           hasExternalIDP: true,
+          oidc: { authenticationLayer: 'dex' },
           version: 'v2.16.0',
           globalPullSecret: {
             username: 'registry-user',
@@ -378,6 +426,69 @@ describe('PlatformSettingsPage', () => {
       expect(mockSnackSuccess).toHaveBeenCalledWith('Platform settings saved successfully')
       expect(mockHistoryPush).toHaveBeenCalledWith('/settings')
     })
+  })
+
+  it('saves the selected authentication layer', async () => {
+    const user = userEvent.setup()
+    mockSettingsData = { otomi: { ...(mockSettingsData?.otomi as object), oidc: { authenticationLayer: 'keycloak' } } }
+
+    render(<PlatformSettingsPage />)
+
+    const authenticationLayer = await screen.findByLabelText('Authentication layer')
+    await waitFor(() => expect(authenticationLayer).toHaveValue('keycloak'))
+
+    await user.selectOptions(authenticationLayer, 'dex')
+    await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+
+    expect(mockEditSettings).not.toHaveBeenCalled()
+
+    await user.click(within(screen.getByRole('dialog', { name: 'Change authentication layer' })).getByText('Change'))
+
+    await waitFor(() => expect(mockEditSettings).toHaveBeenCalledTimes(1))
+    expect(mockEditSettings.mock.calls[0][0].body.otomi.oidc).toEqual({ authenticationLayer: 'dex' })
+  })
+
+  it('does not save the authentication layer change when the warning is cancelled', async () => {
+    const user = userEvent.setup()
+
+    render(<PlatformSettingsPage />)
+
+    await user.selectOptions(await screen.findByLabelText('Authentication layer'), 'keycloak')
+    await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+    await user.click(within(screen.getByRole('dialog', { name: 'Change authentication layer' })).getByText('Cancel'))
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(mockEditSettings).not.toHaveBeenCalled()
+  })
+
+  it('keeps the existing authentication layer when the dropdown is hidden', async () => {
+    const user = userEvent.setup()
+    mockAppsEnabled = { dex: false, keycloak: true }
+    mockSettingsData = { otomi: { ...(mockSettingsData?.otomi as object), oidc: { authenticationLayer: 'keycloak' } } }
+
+    render(<PlatformSettingsPage />)
+
+    const versionInput = await screen.findByLabelText('Platform version')
+    await waitFor(() => expect(versionInput).toHaveValue('v2.15.0'))
+    await user.clear(versionInput)
+    await user.type(versionInput, 'v2.16.0')
+    await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+
+    await waitFor(() => expect(mockEditSettings).toHaveBeenCalledTimes(1))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(mockEditSettings.mock.calls[0][0].body.otomi.oidc).toEqual({ authenticationLayer: 'keycloak' })
+  })
+
+  it.each([
+    ['Keycloak is disabled', { dex: true, keycloak: false }],
+    ['Dex is disabled', { dex: false, keycloak: true }],
+  ])('hides the authentication layer when %s', async (_case, appsEnabled) => {
+    mockAppsEnabled = appsEnabled
+
+    render(<PlatformSettingsPage />)
+
+    await screen.findByLabelText('Platform version')
+    expect(screen.queryByLabelText('Authentication layer')).not.toBeInTheDocument()
   })
 
   it('omits Git settings from the submitted payload', async () => {
@@ -478,6 +589,7 @@ describe('PlatformSettingsPage', () => {
             version: 'v2.15.0',
             hasExternalDNS: false,
             hasExternalIDP: false,
+            oidc: { authenticationLayer: 'dex' },
             globalPullSecret: null,
             nodeSelector: [],
             isMultitenant: true,
@@ -537,6 +649,7 @@ describe('PlatformSettingsPage', () => {
             version: 'v2.15.0',
             hasExternalDNS: false,
             hasExternalIDP: false,
+            oidc: { authenticationLayer: 'dex' },
             globalPullSecret: {
               username: 'registry-user',
               password: '',
