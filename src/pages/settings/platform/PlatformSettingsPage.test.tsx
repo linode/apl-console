@@ -461,6 +461,24 @@ describe('PlatformSettingsPage', () => {
     expect(mockEditSettings).not.toHaveBeenCalled()
   })
 
+  it('keeps the existing authentication layer when the dropdown is hidden', async () => {
+    const user = userEvent.setup()
+    mockAppsEnabled = { dex: false, keycloak: true }
+    mockSettingsData = { otomi: { ...(mockSettingsData?.otomi as object), oidc: { authenticationLayer: 'keycloak' } } }
+
+    render(<PlatformSettingsPage />)
+
+    const versionInput = await screen.findByLabelText('Platform version')
+    await waitFor(() => expect(versionInput).toHaveValue('v2.15.0'))
+    await user.clear(versionInput)
+    await user.type(versionInput, 'v2.16.0')
+    await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+
+    await waitFor(() => expect(mockEditSettings).toHaveBeenCalledTimes(1))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(mockEditSettings.mock.calls[0][0].body.otomi.oidc).toEqual({ authenticationLayer: 'keycloak' })
+  })
+
   it.each([
     ['Keycloak is disabled', { dex: true, keycloak: false }],
     ['Dex is disabled', { dex: false, keycloak: true }],
