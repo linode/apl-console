@@ -1,7 +1,11 @@
 import { Alert, Box, Button, Typography } from '@mui/material'
 import EnhancedTable, { HeadCell } from 'components/EnhancedTable'
 import Modal from 'components/Modal'
+import { useEffect } from 'react'
+import { useAppDispatch } from 'redux/hooks'
 import { DeleteGiteaUsersApiResponse, useDeleteGiteaUsersMutation } from 'redux/otomiApi'
+import { modalClosed, modalOpened } from 'redux/reducers'
+import getApiErrorMessage from 'utils/apiErrorMessage'
 
 type GiteaUserResult = DeleteGiteaUsersApiResponse['results'][number]
 
@@ -24,8 +28,19 @@ interface Props {
 }
 
 export default function DeleteGiteaUsersModal({ open, handleClose }: Props) {
+  const dispatch = useAppDispatch()
   const [previewUsers, preview] = useDeleteGiteaUsersMutation()
   const [deleteUsers, deletion] = useDeleteGiteaUsersMutation()
+  const requestError = deletion.error ?? preview.error
+
+  // Show request errors in this modal instead of replacing the page with the global error
+  useEffect(() => {
+    if (!open) return undefined
+    dispatch(modalOpened())
+    return () => {
+      dispatch(modalClosed())
+    }
+  }, [open, dispatch])
 
   const close = () => {
     if (preview.isLoading || deletion.isLoading) return
@@ -40,13 +55,19 @@ export default function DeleteGiteaUsersModal({ open, handleClose }: Props) {
 
   const startPreview = () => {
     if (preview.isLoading) return
-    previewUsers({ dryRun: true }).unwrap().catch(close)
+    previewUsers({ dryRun: true })
   }
 
   const startDeletion = () => {
     if (deletion.isLoading) return
-    deleteUsers({ dryRun: false }).unwrap().catch(close)
+    deleteUsers({ dryRun: false })
   }
+
+  const errorAlert = requestError && (
+    <Alert severity='error' sx={{ mb: 2 }}>
+      {getApiErrorMessage(requestError, 'Something went wrong while deleting Gitea users.')}
+    </Alert>
+  )
 
   if (deletion.data) {
     return (
@@ -77,6 +98,7 @@ export default function DeleteGiteaUsersModal({ open, handleClose }: Props) {
         actionButtonText={deletion.isLoading ? 'Deleting...' : `Delete ${users.length} users`}
         actionButtonColor='error'
       >
+        {errorAlert}
         <Alert severity='warning'>
           These users and their personal repositories will be permanently deleted. Team organizations and team
           repositories are not affected.
@@ -95,6 +117,7 @@ export default function DeleteGiteaUsersModal({ open, handleClose }: Props) {
       actionButtonText={preview.isLoading ? 'Loading...' : 'Show users'}
       actionButtonColor='primary'
     >
+      {errorAlert}
       <Typography>
         Users who used Gitea with Keycloak cannot log in to Gitea with Dex until their old Gitea account is deleted.
         This deletes every Gitea user, together with their personal repositories. The built-in admin and otomi-admin
