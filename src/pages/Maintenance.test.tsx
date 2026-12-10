@@ -11,11 +11,17 @@ import {
   useGetSettingsQuery,
   useImportKeycloakUsersMutation,
 } from 'redux/otomiApi'
+import { modalClosed, modalOpened } from 'redux/reducers'
 import palette from 'theme/palette'
 import Maintenance from './Maintenance'
 
 jest.mock('providers/Session', () => ({
   useSession: jest.fn(),
+}))
+
+const mockDispatch = jest.fn()
+jest.mock('redux/hooks', () => ({
+  useAppDispatch: () => mockDispatch,
 }))
 
 jest.mock('redux/otomiApi', () => ({
@@ -392,6 +398,40 @@ describe('Maintenance Gitea user deletion', () => {
     expect(screen.getByText('deleted')).toBeInTheDocument()
     expect(screen.getByText('user is last owner of org')).toBeInTheDocument()
   })
+
+  it('registers as an open modal so request errors do not replace the page', () => {
+    mockSession()
+    mockMutations()
+
+    const { unmount } = renderMaintenance()
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Gitea users' }))
+
+    expect(mockDispatch).toHaveBeenCalledWith(modalOpened())
+    unmount()
+    expect(mockDispatch).toHaveBeenCalledWith(modalClosed())
+  })
+
+  it('shows in the dialog that Gitea is unavailable when the preview fails', () => {
+    mockSession()
+    mockMutations({ error: { status: 503, data: { error: 'Gitea is not running or not healthy.' } } })
+
+    renderMaintenance()
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Gitea users' }))
+
+    expect(screen.getByText('Gitea is not running or not healthy.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Show users' })).toBeInTheDocument()
+  })
+
+  it('shows in the dialog why the deletion failed and keeps the preview', () => {
+    mockSession()
+    mockMutations({ data: previewData }, { error: { status: 500, data: { error: 'Admin password not found' } } })
+
+    renderMaintenance()
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Gitea users' }))
+
+    expect(screen.getByText('Admin password not found')).toBeInTheDocument()
+    expect(screen.getByText('alice@example.com')).toBeInTheDocument()
+  })
 })
 
 describe('Maintenance Harbor user deletion', () => {
@@ -516,5 +556,39 @@ describe('Maintenance Harbor user deletion', () => {
     expect(screen.getByText('Deleted Harbor users')).toBeInTheDocument()
     expect(screen.getByText('deleted')).toBeInTheDocument()
     expect(screen.getByText('harbor down')).toBeInTheDocument()
+  })
+
+  it('registers as an open modal so request errors do not replace the page', () => {
+    mockSession()
+    mockMutations()
+
+    const { unmount } = renderMaintenance()
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Harbor users' }))
+
+    expect(mockDispatch).toHaveBeenCalledWith(modalOpened())
+    unmount()
+    expect(mockDispatch).toHaveBeenCalledWith(modalClosed())
+  })
+
+  it('shows in the dialog that Harbor is unavailable when the preview fails', () => {
+    mockSession()
+    mockMutations({ error: { status: 503, data: { error: 'Harbor is not running or not healthy.' } } })
+
+    renderMaintenance()
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Harbor users' }))
+
+    expect(screen.getByText('Harbor is not running or not healthy.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Show users' })).toBeInTheDocument()
+  })
+
+  it('shows in the dialog why the deletion failed and keeps the preview', () => {
+    mockSession()
+    mockMutations({ data: previewData }, { error: { status: 500, data: { error: 'Admin password not found' } } })
+
+    renderMaintenance()
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Harbor users' }))
+
+    expect(screen.getByText('Admin password not found')).toBeInTheDocument()
+    expect(screen.getByText('bob@example.com')).toBeInTheDocument()
   })
 })
