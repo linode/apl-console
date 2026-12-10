@@ -1,7 +1,11 @@
 import { Alert, Box, Button, Typography } from '@mui/material'
 import EnhancedTable, { HeadCell } from 'components/EnhancedTable'
 import Modal from 'components/Modal'
+import { useEffect } from 'react'
+import { useAppDispatch } from 'redux/hooks'
 import { DeleteHarborUsersApiResponse, useDeleteHarborUsersMutation } from 'redux/otomiApi'
+import { modalClosed, modalOpened } from 'redux/reducers'
+import getApiErrorMessage from 'utils/apiErrorMessage'
 
 type HarborUserResult = DeleteHarborUsersApiResponse['results'][number]
 
@@ -21,8 +25,19 @@ interface Props {
 }
 
 export default function DeleteHarborUsersModal({ open, handleClose }: Props) {
+  const dispatch = useAppDispatch()
   const [previewUsers, preview] = useDeleteHarborUsersMutation()
   const [deleteUsers, deletion] = useDeleteHarborUsersMutation()
+  const requestError = deletion.error ?? preview.error
+
+  // Show request errors in this modal instead of replacing the page with the global error
+  useEffect(() => {
+    if (!open) return undefined
+    dispatch(modalOpened())
+    return () => {
+      dispatch(modalClosed())
+    }
+  }, [open, dispatch])
 
   const close = () => {
     if (preview.isLoading || deletion.isLoading) return
@@ -37,13 +52,19 @@ export default function DeleteHarborUsersModal({ open, handleClose }: Props) {
 
   const startPreview = () => {
     if (preview.isLoading) return
-    previewUsers({ dryRun: true }).unwrap().catch(close)
+    previewUsers({ dryRun: true })
   }
 
   const startDeletion = () => {
     if (deletion.isLoading) return
-    deleteUsers({ dryRun: false }).unwrap().catch(close)
+    deleteUsers({ dryRun: false })
   }
+
+  const errorAlert = requestError && (
+    <Alert severity='error' sx={{ mb: 2 }}>
+      {getApiErrorMessage(requestError, 'Something went wrong while deleting Harbor users.')}
+    </Alert>
+  )
 
   if (deletion.data) {
     return (
@@ -74,6 +95,7 @@ export default function DeleteHarborUsersModal({ open, handleClose }: Props) {
         actionButtonText={deletion.isLoading ? 'Deleting...' : `Delete ${users.length} users`}
         actionButtonColor='error'
       >
+        {errorAlert}
         <Alert severity='warning'>
           These users will be deleted, with their CLI secrets and the project memberships given to them directly. Team
           projects and their robot accounts are not affected.
@@ -92,6 +114,7 @@ export default function DeleteHarborUsersModal({ open, handleClose }: Props) {
       actionButtonText={preview.isLoading ? 'Loading...' : 'Show users'}
       actionButtonColor='primary'
     >
+      {errorAlert}
       <Typography>
         Users who used Harbor with Keycloak get an &quot;already exists&quot; error when they log in with Dex, until
         their old Harbor account is deleted. This deletes every Harbor user except the built-in admin account. You first
