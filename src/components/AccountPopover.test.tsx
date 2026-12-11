@@ -51,16 +51,8 @@ describe('AccountPopover', () => {
     jest.clearAllMocks()
   })
 
-  it('hides self-service password reset for Keycloak', () => {
-    renderPopover({ otomi: { oidc: { authenticationLayer: 'keycloak' } } })
-
-    expect(screen.queryByText('Reset password')).not.toBeInTheDocument()
-    expect(screen.queryByRole('dialog', { name: 'Reset Password' })).not.toBeInTheDocument()
-    expect(screen.getByRole('menuitem', { name: 'Sign out' })).toBeInTheDocument()
-  })
-
-  it('opens and closes self-service password reset for Dex', async () => {
-    renderPopover({ otomi: { oidc: { authenticationLayer: 'dex' } } })
+  it('opens and closes self-service password reset', async () => {
+    renderPopover({ otomi: {} })
 
     fireEvent.click(screen.getByRole('menuitem', { name: 'Reset password' }))
     expect(screen.getByRole('dialog', { name: 'Reset Password' })).toBeInTheDocument()
@@ -69,25 +61,16 @@ describe('AccountPopover', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Reset Password' })).not.toBeInTheDocument())
   })
 
-  it('hides self-service password reset for Dex with an external IdP', () => {
-    renderPopover({ otomi: { hasExternalIDP: true, oidc: { authenticationLayer: 'dex' } } })
+  it('hides self-service password reset with an external IdP', () => {
+    renderPopover({ otomi: { hasExternalIDP: true } })
 
     expect(screen.queryByText('Reset password')).not.toBeInTheDocument()
     expect(screen.queryByRole('dialog', { name: 'Reset Password' })).not.toBeInTheDocument()
     expect(screen.getByRole('menuitem', { name: 'Sign out' })).toBeInTheDocument()
   })
 
-  it.each([undefined, {}, { otomi: {} }, { otomi: { oidc: {} } }])(
-    'hides self-service password reset when the authentication layer is unknown (%j)',
-    (settings) => {
-      renderPopover(settings)
-
-      expect(screen.queryByText('Reset password')).not.toBeInTheDocument()
-    },
-  )
-
-  it.each(['dex', 'keycloak'] as const)('preserves sign out for %s', async (authenticationLayer) => {
-    renderPopover({ otomi: { oidc: { authenticationLayer } } })
+  it('preserves sign out', async () => {
+    renderPopover({ otomi: {} })
 
     fireEvent.click(screen.getByRole('menuitem', { name: 'Sign out' }))
 
@@ -96,7 +79,7 @@ describe('AccountPopover', () => {
 
   it('remembers the auth time on sign out so /logout can detect a fresh login', async () => {
     window.sessionStorage.clear()
-    renderPopover({ otomi: { oidc: { authenticationLayer: 'dex' } } }, {
+    renderPopover({ otomi: {} }, {
       authTime: 1764590000,
     } as SessionContext['user'])
 

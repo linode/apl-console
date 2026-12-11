@@ -46,7 +46,6 @@ COPY nginx/ ./
 RUN chmod +x /app/run.sh
 
 COPY --from=ci /app/build build
-COPY /console-keycloak/APL.jar /app/
 
 RUN chown -R app:app /app
 

@@ -49,7 +49,6 @@ function UserForm({ teamId, userId }: Params): React.ReactElement {
   const dispatch = useAppDispatch()
   const { user: sessionUser, settings, defaultPlatformAdminEmail } = useSession()
   const externalIDP = Boolean(settings?.otomi?.hasExternalIDP)
-  const dexIssuer = settings?.otomi?.oidc?.authenticationLayer === 'dex'
   const platformAdmin = Boolean(sessionUser?.isPlatformAdmin)
   const teamAdmin = Boolean(sessionUser?.isTeamAdmin)
   const managedTeams = sessionUser?.teams ?? []
@@ -334,7 +333,7 @@ function UserForm({ teamId, userId }: Params): React.ReactElement {
                 />
               )}
             />
-            {editing && dexIssuer && platformAdmin && (
+            {editing && platformAdmin && (
               <>
                 <TextField
                   id='user-password'

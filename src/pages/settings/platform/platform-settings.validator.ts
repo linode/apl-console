@@ -19,10 +19,6 @@ export const platformSettingsSchema = yup
   .object({
     hasExternalDNS: yup.boolean().optional(),
     hasExternalIDP: yup.boolean().optional(),
-    authenticationLayer: yup
-      .string()
-      .oneOf(['dex', 'keycloak'] as const)
-      .optional(),
 
     version: yup.string().required('Platform version is required'),
 
