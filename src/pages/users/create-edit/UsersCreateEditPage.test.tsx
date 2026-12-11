@@ -77,8 +77,6 @@ const session = () => ({
 const savedUser = (overrides: Partial<GetUserApiResponse> = {}): GetUserApiResponse => ({
   id: 'user-1',
   email: 'saved@example.com',
-  firstName: '  Saved First  ',
-  lastName: '  Saved Last  ',
   isPlatformAdmin: false,
   isTeamAdmin: true,
   teams: ['alpha'],
@@ -240,7 +238,6 @@ describe('creation and editing', () => {
     expect(mockGetUserQuery).toHaveBeenLastCalledWith({ userId: undefined }, { skip: true })
     expect(mockGetTeamsQuery).toHaveBeenLastCalledWith(undefined, { skip: false })
     expect(screen.getByRole('heading', { name: 'Create' })).toBeVisible()
-    expect(screen.queryByLabelText(/First Name|Last Name/)).not.toBeInTheDocument()
     expect(screen.getByRole('radio', { name: 'User' })).toBeChecked()
     await fillCreate(user)
     await user.click(screen.getByRole('checkbox', { name: 'alpha' }))
@@ -264,15 +261,13 @@ describe('creation and editing', () => {
     expect(screen.getByRole('heading', { name: 'User directory' })).toBeVisible()
   })
 
-  it('uses fetched edit details without exposing names or the initial password', async () => {
+  it('uses fetched edit details without exposing the initial password', async () => {
     mockQueries.user = queryState(savedUser())
     const { user, refresh } = renderPage('/users/user-1', {
-      user: savedUser({ email: 'route-state@example.com', firstName: 'Wrong', teams: ['beta'] }),
+      user: savedUser({ email: 'route-state@example.com', teams: ['beta'] }),
     })
     expect(mockGetUserQuery).toHaveBeenLastCalledWith({ userId: 'user-1' }, { skip: false })
     expect(screen.getByRole('heading', { name: 'Edit' })).toBeVisible()
-    expect(screen.queryByLabelText(/First Name/)).not.toBeInTheDocument()
-    expect(screen.queryByLabelText(/Last Name/)).not.toBeInTheDocument()
     const email = screen.getByRole('textbox', { name: 'Email' })
     expect(email).toHaveValue('saved@example.com')
     expect(email).toHaveAttribute('readonly')
@@ -886,7 +881,6 @@ describe('route changes', () => {
       savedUser({
         id: 'user-2',
         email: 'second@example.com',
-        firstName: 'Second',
         isTeamAdmin: false,
         teams: ['beta'],
       }),

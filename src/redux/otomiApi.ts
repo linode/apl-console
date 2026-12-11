@@ -3064,8 +3064,6 @@ export type DeleteHarborUsersApiArg = {
 export type GetAllUsersApiResponse = /** status 200 Successfully obtained all users configuration */ {
   id?: string
   email: string
-  firstName?: string
-  lastName?: string
   isPlatformAdmin?: boolean
   isTeamAdmin?: boolean
   teams?: string[]
@@ -3075,8 +3073,6 @@ export type GetAllUsersApiArg = void
 export type CreateUserApiResponse = /** status 200 Successfully stored user configuration */ {
   id?: string
   email: string
-  firstName?: string
-  lastName?: string
   isPlatformAdmin?: boolean
   isTeamAdmin?: boolean
   teams?: string[]
@@ -3087,8 +3083,6 @@ export type CreateUserApiArg = {
   body: {
     id?: string
     email: string
-    firstName?: string
-    lastName?: string
     isPlatformAdmin?: boolean
     isTeamAdmin?: boolean
     teams?: string[]
@@ -3098,8 +3092,6 @@ export type CreateUserApiArg = {
 export type GetUserApiResponse = /** status 200 Successfully obtained user configuration */ {
   id?: string
   email: string
-  firstName?: string
-  lastName?: string
   isPlatformAdmin?: boolean
   isTeamAdmin?: boolean
   teams?: string[]
@@ -3112,8 +3104,6 @@ export type GetUserApiArg = {
 export type EditUserApiResponse = /** status 200 Successfully edited a team user */ {
   id?: string
   email: string
-  firstName?: string
-  lastName?: string
   isPlatformAdmin?: boolean
   isTeamAdmin?: boolean
   teams?: string[]
@@ -3126,8 +3116,6 @@ export type EditUserApiArg = {
   body: {
     id?: string
     email: string
-    firstName?: string
-    lastName?: string
     isPlatformAdmin?: boolean
     isTeamAdmin?: boolean
     teams?: string[]
