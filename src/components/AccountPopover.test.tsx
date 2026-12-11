@@ -61,6 +61,14 @@ describe('AccountPopover', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Reset Password' })).not.toBeInTheDocument())
   })
 
+  it('hides self-service password reset with an external IdP', () => {
+    renderPopover({ otomi: { hasExternalIDP: true } })
+
+    expect(screen.queryByText('Reset password')).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: 'Reset Password' })).not.toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: 'Sign out' })).toBeInTheDocument()
+  })
+
   it('preserves sign out', async () => {
     renderPopover({ otomi: {} })
 
