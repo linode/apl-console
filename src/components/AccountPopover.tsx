@@ -16,8 +16,7 @@ type Props = {
 
 export default function AccountPopover({ email }: Props) {
   const history = useHistory()
-  const { settings, user } = useSession()
-  const canResetPassword = settings?.otomi?.oidc?.authenticationLayer === 'dex'
+  const { user } = useSession()
   const [open, setOpen] = useState<HTMLElement | null>(null)
   const [resetPasswordOpen, setResetPasswordOpen] = useState(false)
 
@@ -101,20 +100,18 @@ export default function AccountPopover({ email }: Props) {
 
         <Divider sx={{ borderColor: 'divider' }} />
 
-        {canResetPassword && (
-          <MenuItem onClick={handleOpenResetPassword} sx={{ m: 1 }}>
-            <ListItemIcon>
-              <KeyOutlinedIcon fontSize='small' />
-            </ListItemIcon>
-            Reset password
-          </MenuItem>
-        )}
+        <MenuItem onClick={handleOpenResetPassword} sx={{ m: 1 }}>
+          <ListItemIcon>
+            <KeyOutlinedIcon fontSize='small' />
+          </ListItemIcon>
+          Reset password
+        </MenuItem>
 
         <MenuItem onClick={handleLogout} sx={{ m: 1, color: 'error.main' }}>
           Sign out
         </MenuItem>
       </MenuPopover>
-      {canResetPassword && <ResetPasswordModal open={resetPasswordOpen} onClose={() => setResetPasswordOpen(false)} />}
+      <ResetPasswordModal open={resetPasswordOpen} onClose={() => setResetPasswordOpen(false)} />
     </>
   )
 }

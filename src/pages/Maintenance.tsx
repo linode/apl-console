@@ -7,7 +7,6 @@ import ObjWizardModal from 'components/ObjWizardModal'
 import { useLocalStorage } from 'react-use'
 import { useGetSettingsQuery } from 'redux/otomiApi'
 import Section from 'components/Section'
-import ImportKeycloakUsersModal from 'components/ImportKeycloakUsersModal'
 import DeleteGiteaUsersModal from 'components/DeleteGiteaUsersModal'
 import DeleteHarborUsersModal from 'components/DeleteHarborUsersModal'
 import { useSession } from 'providers/Session'
@@ -27,11 +26,9 @@ const classes = {
 
 export default function (): React.ReactElement {
   const [, setShowObjWizard] = useLocalStorage<boolean>('showObjWizard')
-  const [showImportKeycloakUsers, setShowImportKeycloakUsers] = useState(false)
   const [showDeleteGiteaUsers, setShowDeleteGiteaUsers] = useState(false)
   const [showDeleteHarborUsers, setShowDeleteHarborUsers] = useState(false)
-  const { appsEnabled, settings } = useSession()
-  const canImportKeycloakUsers = settings?.otomi?.oidc?.authenticationLayer === 'dex' && appsEnabled?.keycloak
+  const { appsEnabled } = useSession()
   const canDeleteGiteaUsers = appsEnabled?.gitea
   const canDeleteHarborUsers = appsEnabled?.harbor
   const { data } = useGetSettingsQuery({ ids: ['obj'] })
@@ -66,16 +63,6 @@ export default function (): React.ReactElement {
             </Button>
           </span>
         </Tooltip>
-        {canImportKeycloakUsers && (
-          <Button
-            variant='text'
-            color='primary'
-            sx={{ ...classes.actionButton, display: 'block' }}
-            onClick={() => setShowImportKeycloakUsers(true)}
-          >
-            Import Keycloak users into Dex
-          </Button>
-        )}
         {canDeleteGiteaUsers && (
           <Button
             variant='text'
@@ -98,7 +85,6 @@ export default function (): React.ReactElement {
         )}
       </Section>
       <ObjWizardModal />
-      <ImportKeycloakUsersModal open={showImportKeycloakUsers} handleClose={() => setShowImportKeycloakUsers(false)} />
       <DeleteGiteaUsersModal open={showDeleteGiteaUsers} handleClose={() => setShowDeleteGiteaUsers(false)} />
       <DeleteHarborUsersModal open={showDeleteHarborUsers} handleClose={() => setShowDeleteHarborUsers(false)} />
     </Box>

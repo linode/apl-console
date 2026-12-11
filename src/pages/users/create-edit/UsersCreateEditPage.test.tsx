@@ -71,7 +71,7 @@ const session = () => ({
     teams: ['alpha', 'beta'],
     authz: {} as Record<string, { deniedAttributes: { user: string[] } }>,
   },
-  settings: { otomi: { hasExternalIDP: false, oidc: { authenticationLayer: 'keycloak' } } },
+  settings: { otomi: { hasExternalIDP: false } },
   defaultPlatformAdminEmail: 'admin@example.com',
 })
 const savedUser = (overrides: Partial<GetUserApiResponse> = {}): GetUserApiResponse => ({
@@ -191,7 +191,6 @@ beforeEach(() => {
 describe('creation and editing', () => {
   it('disables unchanged updates, including reverted roles and reordered memberships', async () => {
     mockQueries.user = queryState(savedUser({ teams: ['alpha', 'beta'] }))
-    mockSession.settings.otomi.oidc.authenticationLayer = 'dex'
     const { user } = renderPage('/users/user-1')
     const submit = screen.getByRole('button', { name: 'Update User' })
     expect(submit).toBeDisabled()
@@ -267,7 +266,6 @@ describe('creation and editing', () => {
 
   it('uses fetched edit details without exposing names or the initial password', async () => {
     mockQueries.user = queryState(savedUser())
-    mockSession.settings.otomi.oidc.authenticationLayer = 'dex'
     const { user, refresh } = renderPage('/users/user-1', {
       user: savedUser({ email: 'route-state@example.com', firstName: 'Wrong', teams: ['beta'] }),
     })
@@ -316,7 +314,6 @@ describe('creation and editing', () => {
   })
 
   it('resets a Dex password through the edit endpoint without asking for the old password', async () => {
-    mockSession.settings.otomi.oidc.authenticationLayer = 'dex'
     mockQueries.user = queryState(savedUser())
     const { user } = renderPage('/users/user-1')
 
@@ -377,7 +374,6 @@ describe('creation and editing', () => {
     ],
     [{ status: 504, data: { error: 'Gateway Timeout' } }, 'The API is currently unavailable. Please try again later.'],
   ])('keeps reset request errors inside the admin modal (%j)', async (error, message) => {
-    mockSession.settings.otomi.oidc.authenticationLayer = 'dex'
     mockQueries.user = queryState(savedUser())
     mockUpdate.mockResolvedValue({ error })
     const { user } = renderPage('/users/user-1')
@@ -406,7 +402,6 @@ describe('creation and editing', () => {
   })
 
   it('shows unexpected rejected reset requests inside the admin modal', async () => {
-    mockSession.settings.otomi.oidc.authenticationLayer = 'dex'
     mockQueries.user = queryState(savedUser())
     mockUpdate.mockRejectedValue(new Error('Unexpected request failure'))
     const { user } = renderPage('/users/user-1')
@@ -424,7 +419,6 @@ describe('creation and editing', () => {
   })
 
   it('cleans up modal error suppression when the edit page unmounts', async () => {
-    mockSession.settings.otomi.oidc.authenticationLayer = 'dex'
     mockQueries.user = queryState(savedUser())
     const { user, unmount } = renderPage('/users/user-1')
     expect(mockDispatch).not.toHaveBeenCalled()
@@ -436,12 +430,6 @@ describe('creation and editing', () => {
     unmount()
     expect(mockDispatch).toHaveBeenCalledTimes(2)
     expect(mockDispatch).toHaveBeenLastCalledWith(modalClosed())
-  })
-
-  it('does not show password reset for Keycloak users', () => {
-    mockQueries.user = queryState(savedUser())
-    renderPage('/users/user-1')
-    expect(screen.queryByRole('button', { name: 'Reset Password' })).not.toBeInTheDocument()
   })
 
   it('restores saved team choices after a platform-role roundtrip and clears them in a platform payload', async () => {

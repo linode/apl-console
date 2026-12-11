@@ -309,7 +309,7 @@ describe('PlatformSettingsPage', () => {
     mockIsLoading = false
     mockIsFetching = false
     mockIsUpdating = false
-    mockAppsEnabled = { dex: true, keycloak: true }
+    mockAppsEnabled = { dex: true }
 
     mockEditSettings.mockReturnValue({
       unwrap: mockUnwrap,
@@ -395,7 +395,6 @@ describe('PlatformSettingsPage', () => {
         otomi: {
           hasExternalDNS: false,
           hasExternalIDP: true,
-          oidc: { authenticationLayer: 'dex' },
           version: 'v2.16.0',
           globalPullSecret: {
             username: 'registry-user',
@@ -426,69 +425,6 @@ describe('PlatformSettingsPage', () => {
       expect(mockSnackSuccess).toHaveBeenCalledWith('Platform settings saved successfully')
       expect(mockHistoryPush).toHaveBeenCalledWith('/settings')
     })
-  })
-
-  it('saves the selected authentication layer', async () => {
-    const user = userEvent.setup()
-    mockSettingsData = { otomi: { ...(mockSettingsData?.otomi as object), oidc: { authenticationLayer: 'keycloak' } } }
-
-    render(<PlatformSettingsPage />)
-
-    const authenticationLayer = await screen.findByLabelText('Authentication layer')
-    await waitFor(() => expect(authenticationLayer).toHaveValue('keycloak'))
-
-    await user.selectOptions(authenticationLayer, 'dex')
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }))
-
-    expect(mockEditSettings).not.toHaveBeenCalled()
-
-    await user.click(within(screen.getByRole('dialog', { name: 'Change authentication layer' })).getByText('Change'))
-
-    await waitFor(() => expect(mockEditSettings).toHaveBeenCalledTimes(1))
-    expect(mockEditSettings.mock.calls[0][0].body.otomi.oidc).toEqual({ authenticationLayer: 'dex' })
-  })
-
-  it('does not save the authentication layer change when the warning is cancelled', async () => {
-    const user = userEvent.setup()
-
-    render(<PlatformSettingsPage />)
-
-    await user.selectOptions(await screen.findByLabelText('Authentication layer'), 'keycloak')
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }))
-    await user.click(within(screen.getByRole('dialog', { name: 'Change authentication layer' })).getByText('Cancel'))
-
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(mockEditSettings).not.toHaveBeenCalled()
-  })
-
-  it('keeps the existing authentication layer when the dropdown is hidden', async () => {
-    const user = userEvent.setup()
-    mockAppsEnabled = { dex: false, keycloak: true }
-    mockSettingsData = { otomi: { ...(mockSettingsData?.otomi as object), oidc: { authenticationLayer: 'keycloak' } } }
-
-    render(<PlatformSettingsPage />)
-
-    const versionInput = await screen.findByLabelText('Platform version')
-    await waitFor(() => expect(versionInput).toHaveValue('v2.15.0'))
-    await user.clear(versionInput)
-    await user.type(versionInput, 'v2.16.0')
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }))
-
-    await waitFor(() => expect(mockEditSettings).toHaveBeenCalledTimes(1))
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(mockEditSettings.mock.calls[0][0].body.otomi.oidc).toEqual({ authenticationLayer: 'keycloak' })
-  })
-
-  it.each([
-    ['Keycloak is disabled', { dex: true, keycloak: false }],
-    ['Dex is disabled', { dex: false, keycloak: true }],
-  ])('hides the authentication layer when %s', async (_case, appsEnabled) => {
-    mockAppsEnabled = appsEnabled
-
-    render(<PlatformSettingsPage />)
-
-    await screen.findByLabelText('Platform version')
-    expect(screen.queryByLabelText('Authentication layer')).not.toBeInTheDocument()
   })
 
   it('omits Git settings from the submitted payload', async () => {
@@ -589,7 +525,6 @@ describe('PlatformSettingsPage', () => {
             version: 'v2.15.0',
             hasExternalDNS: false,
             hasExternalIDP: false,
-            oidc: { authenticationLayer: 'dex' },
             globalPullSecret: null,
             nodeSelector: [],
             isMultitenant: true,
@@ -649,7 +584,6 @@ describe('PlatformSettingsPage', () => {
             version: 'v2.15.0',
             hasExternalDNS: false,
             hasExternalIDP: false,
-            oidc: { authenticationLayer: 'dex' },
             globalPullSecret: {
               username: 'registry-user',
               password: '',

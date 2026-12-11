@@ -3,7 +3,6 @@ import { platformSettingsSchema } from './platform-settings.validator'
 const validSettings = {
   hasExternalDNS: false,
   hasExternalIDP: false,
-  authenticationLayer: 'dex',
   version: 'v1.0.0',
   globalPullSecret: {
     server: 'docker.io',
@@ -58,7 +57,6 @@ describe('platformSettingsSchema', () => {
     await expect(platformSettingsSchema.validate(settings)).resolves.toEqual({
       hasExternalDNS: false,
       hasExternalIDP: false,
-      authenticationLayer: 'dex',
       version: 'v1.0.0',
       globalPullSecret: validSettings.globalPullSecret,
     })
@@ -82,7 +80,6 @@ describe('platformSettingsSchema', () => {
     await expect(platformSettingsSchema.validate(settings)).resolves.toEqual({
       hasExternalDNS: false,
       hasExternalIDP: false,
-      authenticationLayer: 'dex',
       version: 'v1.0.0',
       globalPullSecret: {
         server: undefined,
@@ -126,12 +123,6 @@ describe('platformSettingsSchema', () => {
     }
 
     await expect(platformSettingsSchema.validate(settings)).resolves.toEqual(settings)
-  })
-
-  it('rejects an unknown authentication layer', async () => {
-    const settings = { ...validSettings, authenticationLayer: 'okta' }
-
-    await expect(platformSettingsSchema.validate(settings)).rejects.toMatchObject({ path: 'authenticationLayer' })
   })
 
   it('rejects an invalid global pull secret email', async () => {

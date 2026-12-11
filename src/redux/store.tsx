@@ -22,9 +22,7 @@ const interceptMiddleware: Middleware = (api: MiddlewareAPI) => (next) => (actio
       // exclude endpoints from dirty state
       if (
         type === 'mutation' &&
-        ['workloadCatalog', 'createObjWizard', 'importKeycloakUsers', 'deleteGiteaUsers', 'deleteHarborUsers'].includes(
-          endpointName as string,
-        )
+        ['workloadCatalog', 'createObjWizard', 'deleteGiteaUsers', 'deleteHarborUsers'].includes(endpointName as string)
       )
         dispatch(setDirty(false))
     }

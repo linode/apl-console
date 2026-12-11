@@ -114,7 +114,7 @@ const schemas = {
     type: 'object',
     properties: {
       gitea: backupApp,
-      database: { properties: { harbor: backupApp, gitea: backupApp, keycloak: backupApp } },
+      database: { properties: { harbor: backupApp, gitea: backupApp } },
     },
   },
   oidc: {
@@ -263,11 +263,12 @@ test('ingress adds and validates additional classes', () => {
 test('preinstalled backup requires object storage and unavailable apps remain disabled', () => {
   mockSession.settings.otomi.isPreInstalled = true
   mockSession.appsEnabled.harbor = false
-  renderSetting('platformBackups', { database: { harbor: { enabled: false }, keycloak: { enabled: false } } })
+  renderSetting('platformBackups', { database: { harbor: { enabled: false }, gitea: { enabled: false } } })
   const harbor = screen.getByText('Harbor').parentElement
   expect(within(harbor).getByLabelText('Enabled')).toBeDisabled()
-  const keycloak = screen.getByText('Keycloak').parentElement
-  fireEvent.click(within(keycloak).getByLabelText('Enabled'))
+  // the database Gitea entry renders after the top-level Gitea backup
+  const giteaDatabase = screen.getAllByText('Gitea').at(-1).parentElement
+  fireEvent.click(within(giteaDatabase).getByLabelText('Enabled'))
   expect(screen.getByText('Database backup requires object storage to be enabled.')).toBeInTheDocument()
   expect(screen.getByText('Submit')).toBeDisabled()
   expect(screen.getByText('Start Object Storage Wizard')).toBeInTheDocument()

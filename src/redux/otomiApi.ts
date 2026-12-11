@@ -223,9 +223,6 @@ const injectedRtkApi = api.injectEndpoints({
     deleteCloudtty: build.mutation<DeleteCloudttyApiResponse, DeleteCloudttyApiArg>({
       query: (queryArg) => ({ url: `/v1/cloudtty`, method: 'DELETE', params: { teamId: queryArg.teamId } }),
     }),
-    importKeycloakUsers: build.mutation<ImportKeycloakUsersApiResponse, ImportKeycloakUsersApiArg>({
-      query: () => ({ url: `/v1/maintenance/import-keycloak-users`, method: 'POST' }),
-    }),
     deleteGiteaUsers: build.mutation<DeleteGiteaUsersApiResponse, DeleteGiteaUsersApiArg>({
       query: (queryArg) => ({
         url: `/v1/maintenance/delete-gitea-users`,
@@ -3035,19 +3032,6 @@ export type DeleteCloudttyApiArg = {
   /** Id of the team */
   teamId?: string
 }
-export type ImportKeycloakUsersApiResponse = /** status 200 Per-user import result */ {
-  results: {
-    email: string
-    status: 'created' | 'exists' | 'skipped' | 'failed'
-    /** Generated password, only present when status is created. Not stored anywhere else. */
-    initialPassword?: string
-    /** Why the user was skipped or failed. */
-    reason?: string
-    /** Teams the user was given, only present when status is created. */
-    teams?: string[]
-  }[]
-}
-export type ImportKeycloakUsersApiArg = void
 export type DeleteGiteaUsersApiResponse = /** status 200 Per-user deletion result */ {
   dryRun: boolean
   results: {
@@ -4230,9 +4214,6 @@ export type GetSettingsInfoApiResponse = /** status 200 The request is successfu
     isPreInstalled?: boolean
     aiEnabled?: boolean
     hasExternalIDP?: boolean
-    oidc?: {
-      authenticationLayer?: 'dex' | 'keycloak'
-    }
     git?: {
       repoUrl?: string
       branch?: string
@@ -4327,11 +4308,6 @@ export type GetSettingsApiResponse = /** status 200 The request is successful. *
         schedule?: string
       }
       gitea?: {
-        enabled?: boolean
-        retentionPolicy?: string
-        schedule?: string
-      }
-      keycloak?: {
         enabled?: boolean
         retentionPolicy?: string
         schedule?: string
@@ -4462,11 +4438,6 @@ export type GetSettingsApiResponse = /** status 200 The request is successful. *
     issuer: string
     clientID: string
     clientSecret: string
-    platformAdminGroupID?: string
-    allTeamsAdminGroupID?: string
-    teamAdminGroupID?: string
-    usernameClaimMapper?: string
-    subClaimMapper?: string
     groupsClaimMapper?: string
     scopes?: string[]
   }
@@ -4480,9 +4451,6 @@ export type GetSettingsApiResponse = /** status 200 The request is successful. *
     }
     adminPassword?: string
     isPreInstalled?: boolean
-    oidc?: {
-      authenticationLayer?: 'dex' | 'keycloak'
-    }
     aiEnabled?: boolean
     globalPullSecret?: {
       username?: string
@@ -4553,11 +4521,6 @@ export type EditSettingsApiArg = {
           schedule?: string
         }
         gitea?: {
-          enabled?: boolean
-          retentionPolicy?: string
-          schedule?: string
-        }
-        keycloak?: {
           enabled?: boolean
           retentionPolicy?: string
           schedule?: string
@@ -4688,11 +4651,6 @@ export type EditSettingsApiArg = {
       issuer: string
       clientID: string
       clientSecret: string
-      platformAdminGroupID?: string
-      allTeamsAdminGroupID?: string
-      teamAdminGroupID?: string
-      usernameClaimMapper?: string
-      subClaimMapper?: string
       groupsClaimMapper?: string
       scopes?: string[]
     }
@@ -4706,9 +4664,6 @@ export type EditSettingsApiArg = {
       }
       adminPassword?: string
       isPreInstalled?: boolean
-      oidc?: {
-        authenticationLayer?: 'dex' | 'keycloak'
-      }
       aiEnabled?: boolean
       globalPullSecret?: {
         username?: string
@@ -4855,7 +4810,6 @@ export const {
   useDeleteAplCloudttyMutation,
   useConnectCloudttyQuery,
   useDeleteCloudttyMutation,
-  useImportKeycloakUsersMutation,
   useDeleteGiteaUsersMutation,
   useDeleteHarborUsersMutation,
   useGetAllUsersQuery,
