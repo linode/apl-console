@@ -69,6 +69,14 @@ describe('AccountPopover', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Reset Password' })).not.toBeInTheDocument())
   })
 
+  it('hides self-service password reset for Dex with an external IdP', () => {
+    renderPopover({ otomi: { hasExternalIDP: true, oidc: { authenticationLayer: 'dex' } } })
+
+    expect(screen.queryByText('Reset password')).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: 'Reset Password' })).not.toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: 'Sign out' })).toBeInTheDocument()
+  })
+
   it.each([undefined, {}, { otomi: {} }, { otomi: { oidc: {} } }])(
     'hides self-service password reset when the authentication layer is unknown (%j)',
     (settings) => {
