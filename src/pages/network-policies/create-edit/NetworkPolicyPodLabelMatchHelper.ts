@@ -24,20 +24,15 @@ export function getDefaultPodLabel(workloadName: string, podLabels: Record<strin
   const instanceValue = podLabels[instanceKey]
   if (instanceValue === workloadName) return { name: instanceKey, value: instanceValue }
 
-  // 2. RabbitMQ component label: key must be 'app.kubernetes.io/component' and value 'rabbitmq'
-  const componentKey = 'app.kubernetes.io/component'
-  const componentValue = podLabels[componentKey]
-  if (componentValue === 'rabbitmq') return { name: instanceKey, value: `${workloadName}-${componentValue}` }
-
-  // 3. Knative serving label
+  // 2. Knative serving label
   const knativeKey = Object.keys(podLabels).find((key) => key?.startsWith('serving.knative.dev/service'))
   if (knativeKey) return { name: knativeKey, value: podLabels[knativeKey] }
 
-  // 4. cnpg cluster label
+  // 3. cnpg cluster label
   const cnpgKey = Object.keys(podLabels).find((key) => key?.startsWith('cnpg.io/cluster'))
   if (cnpgKey) return { name: cnpgKey, value: podLabels[cnpgKey] }
 
-  // 5. Istio canonical name for ksvc workloads
+  // 4. Istio canonical name for ksvc workloads
   const istioKey = 'service.istio.io/canonical-name'
   if (workloadName?.startsWith('ksvc-')) {
     const istioValue = podLabels[istioKey]
@@ -48,10 +43,6 @@ export function getDefaultPodLabel(workloadName: string, podLabels: Record<strin
   return null
 }
 
-function normalizeRabbitMQLabel(labelValue: string): string {
-  return labelValue.replace(/-rabbitmq$/, '')
-}
-
 export function getInitialActiveWorkloadRow(
   labelValue: string,
   namespaceValue: string,
@@ -59,10 +50,7 @@ export function getInitialActiveWorkloadRow(
 ): WorkloadOption {
   if (!labelValue || !workloads || !Array.isArray(workloads)) return { name: 'unknown', namespace: '' }
 
-  const normalizedLabel = normalizeRabbitMQLabel(labelValue)
-  const matches = workloads.filter(
-    (w) => w.metadata.name === normalizedLabel && w.metadata.namespace === namespaceValue,
-  )
+  const matches = workloads.filter((w) => w.metadata.name === labelValue && w.metadata.namespace === namespaceValue)
 
   if (matches.length > 1) return { name: 'multiple', namespace: '' }
 
@@ -74,8 +62,7 @@ export function getInitialActiveWorkloadRow(
 export function getInitialActiveWorkloadTarget(labelValue: string, workloads: GetAllWorkloadNamesApiResponse): string {
   if (!labelValue || !workloads || !Array.isArray(workloads)) return 'unknown'
 
-  const normalizedLabel = normalizeRabbitMQLabel(labelValue)
-  const matches = workloads.filter((w) => w.metadata.name === normalizedLabel)
+  const matches = workloads.filter((w) => w.metadata.name === labelValue)
 
   if (matches.length > 1) return 'multiple'
 
