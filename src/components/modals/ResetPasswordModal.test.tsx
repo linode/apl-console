@@ -184,7 +184,7 @@ describe('ResetPasswordModal', () => {
 
   it.each([
     [400, 'Current password is incorrect.'],
-    [403, 'Self-service password reset is only available when AUTH_PROVIDER is dex.'],
+    [403, 'Forbidden'],
   ])('keeps API rejection %s in the modal without reporting success', async (statusCode, message) => {
     mockResetPassword.mockResolvedValue({ data: { statusCode, message } })
     const { onClose } = renderModal()

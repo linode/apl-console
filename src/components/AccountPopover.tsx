@@ -17,7 +17,7 @@ type Props = {
 export default function AccountPopover({ email }: Props) {
   const history = useHistory()
   const { settings, user } = useSession()
-  const canResetPassword = settings?.otomi?.oidc?.authenticationLayer === 'dex' && !settings?.otomi?.hasExternalIDP
+  const canResetPassword = !settings?.otomi?.hasExternalIDP
   const [open, setOpen] = useState<HTMLElement | null>(null)
   const [resetPasswordOpen, setResetPasswordOpen] = useState(false)
 
