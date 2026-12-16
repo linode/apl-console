@@ -9,7 +9,6 @@ import {
   useDeleteGiteaUsersMutation,
   useDeleteHarborUsersMutation,
   useGetSettingsQuery,
-  useImportKeycloakUsersMutation,
 } from 'redux/otomiApi'
 import { modalClosed, modalOpened } from 'redux/reducers'
 import palette from 'theme/palette'
@@ -27,7 +26,6 @@ jest.mock('redux/hooks', () => ({
 jest.mock('redux/otomiApi', () => ({
   useCreateObjWizardMutation: jest.fn(),
   useGetSettingsQuery: jest.fn(),
-  useImportKeycloakUsersMutation: jest.fn(),
   useDeleteGiteaUsersMutation: jest.fn(),
   useDeleteHarborUsersMutation: jest.fn(),
 }))
@@ -84,7 +82,6 @@ describe('Maintenance Object Storage wizard', () => {
     })
     ;(useGetSettingsQuery as jest.Mock).mockReturnValue({ data: { obj: {} } })
     ;(useCreateObjWizardMutation as jest.Mock).mockReturnValue([create])
-    ;(useImportKeycloakUsersMutation as jest.Mock).mockReturnValue([jest.fn(), { reset: jest.fn() }])
     ;(useDeleteGiteaUsersMutation as jest.Mock).mockReturnValue([jest.fn(), { reset: jest.fn() }])
     ;(useDeleteHarborUsersMutation as jest.Mock).mockReturnValue([jest.fn(), { reset: jest.fn() }])
   })
@@ -177,87 +174,6 @@ describe('Maintenance Object Storage wizard', () => {
   })
 })
 
-describe('Maintenance Keycloak user import', () => {
-  const importKeycloakUsers = jest.fn()
-
-  function mockSession(authenticationLayer: string, keycloakEnabled: boolean) {
-    ;(useSession as jest.Mock).mockReturnValue({
-      user: { isPlatformAdmin: true },
-      appsEnabled: { keycloak: keycloakEnabled },
-      settings: { otomi: { oidc: { authenticationLayer } } },
-      objectStorage: { showWizard: false, objStorageRegions: [] },
-    })
-  }
-
-  beforeEach(() => {
-    jest.clearAllMocks()
-    ;(useGetSettingsQuery as jest.Mock).mockReturnValue({ data: { obj: {} } })
-    ;(useCreateObjWizardMutation as jest.Mock).mockReturnValue([jest.fn()])
-    importKeycloakUsers.mockReturnValue({ unwrap: () => Promise.resolve() })
-    ;(useImportKeycloakUsersMutation as jest.Mock).mockReturnValue([importKeycloakUsers, { reset: jest.fn() }])
-    ;(useDeleteGiteaUsersMutation as jest.Mock).mockReturnValue([jest.fn(), { reset: jest.fn() }])
-    ;(useDeleteHarborUsersMutation as jest.Mock).mockReturnValue([jest.fn(), { reset: jest.fn() }])
-  })
-
-  it.each([
-    ['keycloak', true],
-    ['dex', false],
-  ])('hides the import when authenticationLayer=%s and keycloak enabled=%s', (authenticationLayer, keycloakEnabled) => {
-    mockSession(authenticationLayer, keycloakEnabled)
-
-    renderMaintenance()
-
-    expect(screen.queryByRole('button', { name: 'Import Keycloak users into Dex' })).not.toBeInTheDocument()
-  })
-
-  it('imports the users after confirming when Dex is the authentication layer and Keycloak is enabled', () => {
-    mockSession('dex', true)
-
-    renderMaintenance()
-    fireEvent.click(screen.getByRole('button', { name: 'Import Keycloak users into Dex' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Import' }))
-
-    expect(importKeycloakUsers).toHaveBeenCalledTimes(1)
-  })
-
-  it('keeps the dialog open while the import is running so the passwords are not lost', () => {
-    mockSession('dex', true)
-    const reset = jest.fn()
-    ;(useImportKeycloakUsersMutation as jest.Mock).mockReturnValue([importKeycloakUsers, { reset, isLoading: true }])
-
-    renderMaintenance()
-    fireEvent.click(screen.getByRole('button', { name: 'Import Keycloak users into Dex' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
-
-    expect(reset).not.toHaveBeenCalled()
-    expect(screen.getByText('Import Keycloak users')).toBeInTheDocument()
-  })
-
-  it('shows the generated password and teams of created users and the reason of skipped users', () => {
-    mockSession('dex', true)
-    ;(useImportKeycloakUsersMutation as jest.Mock).mockReturnValue([
-      importKeycloakUsers,
-      {
-        reset: jest.fn(),
-        data: {
-          results: [
-            { email: 'new@example.com', status: 'created', initialPassword: 'Gen3rated!pw', teams: ['blue', 'red'] },
-            { email: 'admin@example.com', status: 'skipped', reason: 'Platform admin is a Dex static password.' },
-          ],
-        },
-      },
-    ])
-
-    renderMaintenance()
-    fireEvent.click(screen.getByRole('button', { name: 'Import Keycloak users into Dex' }))
-
-    expect(screen.getByText('Gen3rated!pw')).toBeInTheDocument()
-    expect(screen.getByText('blue, red')).toBeInTheDocument()
-    expect(screen.getByText('Platform admin is a Dex static password.')).toBeInTheDocument()
-    expect(screen.getByText(/will not be shown again/)).toBeInTheDocument()
-  })
-})
-
 describe('Maintenance Gitea user deletion', () => {
   const previewUsers = jest.fn()
   const deleteUsers = jest.fn()
@@ -269,11 +185,11 @@ describe('Maintenance Gitea user deletion', () => {
     ],
   }
 
-  function mockSession({ authenticationLayer = 'dex', keycloak = true, gitea = true } = {}) {
+  function mockSession({ gitea = true } = {}) {
     ;(useSession as jest.Mock).mockReturnValue({
       user: { isPlatformAdmin: true },
-      appsEnabled: { keycloak, gitea },
-      settings: { otomi: { oidc: { authenticationLayer } } },
+      appsEnabled: { gitea },
+      settings: { otomi: {} },
       objectStorage: { showWizard: false, objStorageRegions: [] },
     })
   }
@@ -293,7 +209,6 @@ describe('Maintenance Gitea user deletion', () => {
     jest.clearAllMocks()
     ;(useGetSettingsQuery as jest.Mock).mockReturnValue({ data: { obj: {} } })
     ;(useCreateObjWizardMutation as jest.Mock).mockReturnValue([jest.fn()])
-    ;(useImportKeycloakUsersMutation as jest.Mock).mockReturnValue([jest.fn(), { reset: jest.fn() }])
     previewUsers.mockReturnValue({ unwrap: () => Promise.resolve() })
     deleteUsers.mockReturnValue({ unwrap: () => Promise.resolve() })
     ;(useDeleteGiteaUsersMutation as jest.Mock).mockReturnValue([jest.fn(), { reset: jest.fn() }])
@@ -308,11 +223,8 @@ describe('Maintenance Gitea user deletion', () => {
     expect(screen.queryByRole('button', { name: 'Delete Gitea users' })).not.toBeInTheDocument()
   })
 
-  it.each([
-    ['Keycloak is the authentication layer', { authenticationLayer: 'keycloak' }],
-    ['Keycloak is disabled', { keycloak: false }],
-  ])('shows the action when Gitea is enabled, also when %s', (_case, session) => {
-    mockSession(session)
+  it('shows the action when Gitea is enabled', () => {
+    mockSession()
 
     renderMaintenance()
 
@@ -445,11 +357,11 @@ describe('Maintenance Harbor user deletion', () => {
     ],
   }
 
-  function mockSession({ authenticationLayer = 'dex', keycloak = true, harbor = true } = {}) {
+  function mockSession({ harbor = true } = {}) {
     ;(useSession as jest.Mock).mockReturnValue({
       user: { isPlatformAdmin: true },
-      appsEnabled: { keycloak, harbor },
-      settings: { otomi: { oidc: { authenticationLayer } } },
+      appsEnabled: { harbor },
+      settings: { otomi: {} },
       objectStorage: { showWizard: false, objStorageRegions: [] },
     })
   }
@@ -469,7 +381,6 @@ describe('Maintenance Harbor user deletion', () => {
     jest.clearAllMocks()
     ;(useGetSettingsQuery as jest.Mock).mockReturnValue({ data: { obj: {} } })
     ;(useCreateObjWizardMutation as jest.Mock).mockReturnValue([jest.fn()])
-    ;(useImportKeycloakUsersMutation as jest.Mock).mockReturnValue([jest.fn(), { reset: jest.fn() }])
     ;(useDeleteGiteaUsersMutation as jest.Mock).mockReturnValue([jest.fn(), { reset: jest.fn() }])
     previewUsers.mockReturnValue({ unwrap: () => Promise.resolve() })
     deleteUsers.mockReturnValue({ unwrap: () => Promise.resolve() })
@@ -484,11 +395,8 @@ describe('Maintenance Harbor user deletion', () => {
     expect(screen.queryByRole('button', { name: 'Delete Harbor users' })).not.toBeInTheDocument()
   })
 
-  it.each([
-    ['Keycloak is the authentication layer', { authenticationLayer: 'keycloak' }],
-    ['Keycloak is disabled', { keycloak: false }],
-  ])('shows the action when Harbor is enabled, also when %s', (_case, session) => {
-    mockSession(session)
+  it('shows the action when Harbor is enabled', () => {
+    mockSession()
 
     renderMaintenance()
 
