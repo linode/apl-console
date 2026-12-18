@@ -31,8 +31,8 @@ jest.mock('./modals/ResetPasswordModal', () => ({
 const theme = createTheme({ palette: palette.light })
 theme.font = { normal: 'sans-serif', bold: 'sans-serif' }
 
-function renderPopover(settings: SessionContext['settings'], user?: SessionContext['user']) {
-  mockUseSession.mockReturnValue({ oboTeamId: 'team-one', settings, user })
+function renderPopover(session: Partial<SessionContext> = {}) {
+  mockUseSession.mockReturnValue({ oboTeamId: 'team-one', ...session })
   render(
     <MemoryRouter>
       <ThemeProvider theme={theme}>
@@ -52,7 +52,7 @@ describe('AccountPopover', () => {
   })
 
   it('opens and closes self-service password reset', async () => {
-    renderPopover({ otomi: {} })
+    renderPopover({ canResetPassword: true })
 
     fireEvent.click(screen.getByRole('menuitem', { name: 'Reset password' }))
     expect(screen.getByRole('dialog', { name: 'Reset Password' })).toBeInTheDocument()
@@ -61,8 +61,14 @@ describe('AccountPopover', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Reset Password' })).not.toBeInTheDocument())
   })
 
-  it('hides self-service password reset with an external IdP', () => {
-    renderPopover({ otomi: { hasExternalIDP: true } })
+  it('shows self-service password reset to a local user when an external IdP is configured', () => {
+    renderPopover({ canResetPassword: true, settings: { otomi: { hasExternalIDP: true } } })
+
+    expect(screen.getByRole('menuitem', { name: 'Reset password' })).toBeInTheDocument()
+  })
+
+  it.each([false, undefined])('hides self-service password reset when canResetPassword is %s', (canResetPassword) => {
+    renderPopover({ canResetPassword })
 
     expect(screen.queryByText('Reset password')).not.toBeInTheDocument()
     expect(screen.queryByRole('dialog', { name: 'Reset Password' })).not.toBeInTheDocument()
@@ -70,7 +76,7 @@ describe('AccountPopover', () => {
   })
 
   it('preserves sign out', async () => {
-    renderPopover({ otomi: {} })
+    renderPopover()
 
     fireEvent.click(screen.getByRole('menuitem', { name: 'Sign out' }))
 
@@ -79,9 +85,7 @@ describe('AccountPopover', () => {
 
   it('remembers the auth time on sign out so /logout can detect a fresh login', async () => {
     window.sessionStorage.clear()
-    renderPopover({ otomi: {} }, {
-      authTime: 1764590000,
-    } as SessionContext['user'])
+    renderPopover({ user: { authTime: 1764590000 } as SessionContext['user'] })
 
     fireEvent.click(screen.getByRole('menuitem', { name: 'Sign out' }))
 
