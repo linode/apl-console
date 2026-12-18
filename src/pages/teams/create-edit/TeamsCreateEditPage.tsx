@@ -10,6 +10,7 @@ import { TextField } from 'components/forms/TextField'
 import AdvancedSettings from 'components/AdvancedSettings'
 import ImgButtonGroup from 'components/ImgButtonGroup'
 import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import {
   CreateAplTeamApiArg,
   CreateAplTeamApiResponse,
@@ -44,6 +45,7 @@ export default function TeamsCreateEditPage({
   },
 }: RouteComponentProps<Params>) {
   const { classes } = useStyles()
+  const { t } = useTranslation()
   const { appsEnabled, user, settings } = useSession()
   const { themeView } = useSettings()
   const { isPlatformAdmin, isTeamAdmin } = user
@@ -52,7 +54,7 @@ export default function TeamsCreateEditPage({
   const [update, { isLoading: isLoadingUpdate, isSuccess: isSuccessUpdate }] = useEditAplTeamMutation()
 
   const [del, { isLoading: isLoadingDelete, isSuccess: isSuccessDelete }] = useDeleteAplTeamMutation()
-  const { data } = useGetAplTeamQuery({ teamId }, { skip: !teamId })
+  const { data, isLoading } = useGetAplTeamQuery({ teamId }, { skip: !teamId })
   // The team list is only needed for the duplicate-name check on create. Skip it when editing:
   // team members may only read their own team, so listing all teams returns 403 for them.
   const { data: teams } = useGetAplTeamsQuery(teamId ? skipToken : undefined)
@@ -189,9 +191,12 @@ export default function TeamsCreateEditPage({
   if (!mutating && (isSuccessCreate || isSuccessUpdate || isSuccessDelete) && isPlatformView)
     return <Redirect to='/teams' />
 
+  const title = teamId ? t('TITLE_TEAM', { teamId }) : t('TITLE_TEAMS')
+  if (isLoading) return <PaperLayout loading title={title} />
+
   return (
     <Grid className={classes.root}>
-      <PaperLayout>
+      <PaperLayout title={title}>
         <LandingHeader
           docsLabel='Docs'
           docsLink='https://techdocs.akamai.com/app-platform/docs/platform-teams'
