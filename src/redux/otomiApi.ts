@@ -3037,10 +3037,8 @@ export type DeleteGiteaUsersApiResponse = /** status 200 Per-user deletion resul
   results: {
     username: string
     email?: string
-    /** Personal repositories of the user, deleted together with the user. */
     repos?: string[]
     status: 'deleted' | 'failed' | 'dry-run'
-    /** Why the user could not be deleted, only present when status is failed. */
     error?: string
   }[]
 }
@@ -4456,6 +4454,7 @@ export type GetSettingsApiResponse = /** status 200 The request is successful. *
     }[]
     version: string
     useORCS?: boolean
+    enableCoreEgressControl?: boolean
   }
   versions?: {
     version: string
@@ -4669,6 +4668,7 @@ export type EditSettingsApiArg = {
       }[]
       version: string
       useORCS?: boolean
+      enableCoreEgressControl?: boolean
     }
     versions?: {
       version: string
