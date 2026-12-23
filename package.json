@@ -131,7 +131,7 @@
     "dev": "run-p start watch:ts start:chrome",
     "format:fix": "prettier --write \"**/*.{js,json,md,ts,yml,yaml}\"",
     "format": "prettier --check \"**/*.{js,json,md,ts,yml,yaml}\"",
-    "gen:store": "npx @rtk-query/codegen-openapi src/redux/openapi-config.ts",
+    "gen:store": "rtk-query-codegen-openapi src/redux/openapi-config.ts",
     "lint-staged": "lint-staged",
     "lint:ts": "eslint --ext js,ts,tsx .",
     "lint:fix": "eslint --ext js,ts,tsx --fix .",
